@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "proxyclient",
+  "version": "${version}",
+  "name": "GG PROXY CLIENT NOWY",
+  "description": "A sleek client-side utility and interface mod.",
+  "authors": [
+    "PROXY CLIENT"
+  ],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.proxyclient.ProxyClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "proxyclient.mixins.json"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+ "key.proxyclient.open_gui": "Open PROXY CLIENT",
+ "key.proxyclient.safe_mode": "Toggle Safe Mode",
+ "key.proxyclient.armor_hud": "Toggle Armor HUD",
+ "category.proxyclient": "GG Proxy Client",
+ "key.proxyclient.fps": "Toggle FPS",
+ "key.proxyclient.coords": "Toggle Coords",
+ "key.proxyclient.cooldown": "Toggle Cooldown",
+ "key.proxyclient.sword": "Toggle Procenty miecza",
+ "key.proxyclient.tpa": "Toggle TPA alarm",
+ "key.proxyclient.stats": "Pobierz statystyki celu",
+ "key.proxyclient.ak_save": "Anti-Kostka: zapisz (z Ctrl)",
+ "key.proxyclient.ak_load": "Anti-Kostka: przywroc (z Ctrl)",
+ "key.proxyclient.ak_open": "Anti-Kostka: okno",
+ "key.proxyclient.anti_kostka_toggle": "Toggle Anti-Kostka"
+}
