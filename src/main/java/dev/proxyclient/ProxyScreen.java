@@ -17,10 +17,10 @@ public final class ProxyScreen extends Screen {
     private static final String[] DESC = {"Zbroja i liczba totemow", "Licznik klatek na sekunde",
             "Twoja pozycja XYZ", "Ladowanie ataku w %", "Miecz gracza w celowniku", "Alarm prosby o teleport",
             "LPM: dripstone pod klape", "Wiadomosc cykliczna z limitem", "Zatrzymanie w powietrzu", "Zapis i powrot ukladu eq",
-            "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Kwadratowa ramka i Name Tags", "Automatyczne uderzanie widocznego gracza"};
+            "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Kwadratowa ramka i Name Tags", "Automatyczne uderzanie widocznego gracza", "Swobodna kamera bez ruchu postaci"};
     private static final int W = 520, H = 320, R = 36, X = 130, CW = 378, GREEN = 0xFF4ADE80;
     // ESP i Aura są przypięte na początku, aby były widoczne od razu po otwarciu listy modów.
-    private static final int[] MOD_DISPLAY_ORDER = {14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
+    private static final int[] MOD_DISPLAY_ORDER = {14, 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13};
     private static final String[] PARTS = {"Nick", "Set", "Miecz", "%"};
     private static final String[] THEMES = {"Ciemny", "Polnoc", "Grafit", "Fiolet", "Las", "Bordo"};
     private static final int[] THEME_BG = {0xFF0B0B0F, 0xFF0A1020, 0xFF1A1A1C, 0xFF160F24, 0xFF0B1710, 0xFF1C0C10};
@@ -169,8 +169,15 @@ public final class ProxyScreen extends Screen {
         return list;
     }
 
+    private int gridColumns() {
+        // Przy większym rozmiarze okna pokazujemy trzy karty obok siebie.
+        return ProxyClient.scale >= 1.22f ? 3 : 2;
+    }
+
+    private int pageSize() { return gridColumns() * 2; }
+
     private int maxScroll() {
-        return Math.max(0, (shown().size() + 3) / 4 - 1);
+        return Math.max(0, (shown().size() + pageSize() - 1) / pageSize() - 1);
     }
 
     private void icon(DrawContext c, int i, int x, int y, int color) {
@@ -198,6 +205,9 @@ public final class ProxyScreen extends Screen {
             icon(c, new int[]{6, 8, 7}[i], 12, y + 2, tab == i ? accent : 0xFFA5A5AD);
             text(c, TABS[i], 28, y + 4, tab == i ? 0xFFFFFFFF : 0xFFA5A5AD);
         }
+        if (tab == 0 && selected == 12) round(c, 6, 89, 108, 13, shade(24));
+        icon(c, 3, 11, 90, tab == 0 && selected == 12 ? accent : 0xFFA5A5AD);
+        text(c, "PROXY Scan", 27, 92, tab == 0 && selected == 12 ? 0xFFFFFFFF : 0xFFA5A5AD);
         text(c, "MODY", 10, 106, 0xFF66666E);
         for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++) {
             int i = MOD_DISPLAY_ORDER[row];
@@ -223,20 +233,24 @@ public final class ProxyScreen extends Screen {
                 button(c, X + 76, 40, 66, "Włączone", onlyOn);
                 var list = shown();
                 scroll = Math.min(scroll, maxScroll());
-                for (int n = scroll * 4; n < list.size() && n < scroll * 4 + 4; n++) {
-                    int i = list.get(n), x = X + (n % 2) * 186, y = 66 + ((n / 2) % 2) * 106;
+                int cols = gridColumns(), page = pageSize();
+                int cardW = (CW - (cols - 1) * 8) / cols;
+                for (int n = scroll * page; n < list.size() && n < (scroll + 1) * page; n++) {
+                    int local = n - scroll * page;
+                    int i = list.get(n), x = X + (local % cols) * (cardW + 8), y = 66 + (local / cols) * 106;
                     boolean on = ProxyClient.on[i];
-                    card(c, x, y, 178, 98, shade(10), shade(26));
+                    card(c, x, y, cardW, 98, shade(10), shade(26));
                     round(c, x + 10, y + 10, 23, 23, shade(30));
                     icon(c, Math.min(8, i == 6 ? 3 : i), x + 16, y + 16, accent);
                     text(c, ProxyClient.MODS[i], x + 40, y + 12, 0xFFFFFFFF);
                     round(c, x + 40, y + 25, 5, 5, on ? GREEN : 0xFF55555E);
                     text(c, on ? "Włączony" : "Wyłączony", x + 49, y + 23, 0xFF85858D);
                     text(c, DESC[i], x + 10, y + 46, 0xFFA0A0A8);
-                    round(c, x + 10, y + 72, 90, 17, shade(21));
+                    int toggleX = x + cardW - 40;
+                    round(c, x + 10, y + 72, Math.min(90, cardW - 58), 17, shade(21));
                     text(c, "Ustawienia  >", x + 20, y + 77, 0xFFD5D5DA);
-                    round(c, x + 138, y + 74, 30, 14, on ? accent : shade(41));
-                    round(c, x + (on ? 156 : 140), y + 76, 10, 10, 0xFFFFFFFF);
+                    round(c, toggleX, y + 74, 30, 14, on ? accent : shade(41));
+                    round(c, x + (on ? cardW - 22 : cardW - 38), y + 76, 10, 10, 0xFFFFFFFF);
                 }
                 int total = maxScroll() + 1;
                 round(c, W - 7, 66, 4, 204, shade(18));
@@ -282,6 +296,7 @@ public final class ProxyScreen extends Screen {
                     text(c, "Ramka jest kwadratowa; Name Tags są nad graczem.", X + 12, 220, 0xFFAAAAAA);
                     text(c, "Ustawienia ESP zapisują się automatycznie.", X + 12, 242, 0xFFAAAAAA);
                 }
+                if (selected == 16) text(c, "WASD: ruch, Spacja: gora, Shift: dol, Sprint: szybciej. F6 wlacza/wylacza.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 15) {
                     button(c, X + 12, 172, 174, "Cel: " + (ProxyClient.auraNearest ? "Najbliższy" : "Na celowniku"), ProxyClient.auraNearest);
                     button(c, X + 192, 172, 174, "Zasięg: " + ProxyClient.auraRange, false);
@@ -528,6 +543,7 @@ public final class ProxyScreen extends Screen {
         if (button == 0 && in(mx, my, 0, 0, X - 10, 36)) return moving = true;
         for (int i = 0; i < 3; i++)
             if (in(mx, my, 6, 51 + i * 17, 108, 15)) { open(i); return true; }
+        if (in(mx, my, 6, 89, 108, 13)) { open(0); selected = 12; return true; }
         for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++)
             if (in(mx, my, 6, 117 + row * 11, 108, 13)) { open(0); selected = MOD_DISPLAY_ORDER[row]; return true; }
         if (tab == 0 && selected == 9) { clickKostka(mx, my); return true; }
@@ -536,10 +552,13 @@ public final class ProxyScreen extends Screen {
             if (in(mx, my, X, 40, 70, 17)) { onlyOn = false; return true; }
             if (in(mx, my, X + 76, 40, 66, 17)) { onlyOn = true; return true; }
             var list = shown();
-            for (int n = scroll * 4; n < list.size() && n < scroll * 4 + 4; n++) {
-                int i = list.get(n), x = X + (n % 2) * 186, y = 66 + ((n / 2) % 2) * 106;
-                if (!in(mx, my, x, y, 178, 98)) continue;
-                if (button == 1 || in(mx, my, x + 10, y + 72, 90, 17)) selected = i;
+            int cols = gridColumns(), page = pageSize();
+            int cardW = (CW - (cols - 1) * 8) / cols;
+            for (int n = scroll * page; n < list.size() && n < (scroll + 1) * page; n++) {
+                int local = n - scroll * page;
+                int i = list.get(n), x = X + (local % cols) * (cardW + 8), y = 66 + (local / cols) * 106;
+                if (!in(mx, my, x, y, cardW, 98)) continue;
+                if (button == 1 || in(mx, my, x + 10, y + 72, Math.min(90, cardW - 58), 17)) selected = i;
                 else ProxyClient.toggle(i);
                 return true;
             }

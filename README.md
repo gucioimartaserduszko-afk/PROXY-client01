@@ -1,17 +1,27 @@
-# GG PROXY CLIENT 0.16.2 (source)
+# PROXY CLIENT
 
-Client-side Fabric mod for Minecraft 1.21.4 / Java 21.
+Projekt Fabric dla Minecraft 1.21.4 / Java 21.
 
-## Included modules
-- Existing: Armor HUD, FPS, Koordynaty, Cooldown ataku, Procenty miecza, TPA alarm.
-- Added: AutoDripstone (hold left mouse button on the underside of a closed trapdoor), AutoChat (editable message and configurable interval, minimum 5 seconds), Air Stuck (toggle key; zeroes local player velocity while airborne), Anti-Kostka (Ctrl+I saves the inventory layout, Ctrl+O restores it, J opens the page), AutoZupka (uses soup from the hotbar below a configurable health threshold), Health (health display for the crosshair target), PROXY Scan (requests `/stats <nick>` for the crosshair target and reads the stats screen), Fast Disable (turns off other client modules).
-- Safe Mode remains on L and prevents opening the client GUI with P until disabled.
+## Budowanie
 
-## Limitations
-- Server-side behavior is authoritative. Air Stuck, automated item use, inventory rearrangement, and commands can be rejected or corrected by a multiplayer server.
-- PROXY Scan is limited to the server's existing `/stats` command and a player selected with the crosshair. It does not infer armor/event-item quality, automatically teleport to players, or change chat channels because those server-specific command formats and permissions are unknown.
-- AutoChat intentionally does not append random characters to bypass duplicate-message or anti-spam protections. It has a minimum 5-second interval; server rules still apply.
-- Fast Disable only switches off modules; it does not delete the mod or crash Minecraft.
+Wymagany jest Gradle 8.x+ oraz JDK 21. W katalogu projektu uruchom:
 
-## Build
-Run `gradle build` with Java 21 and network access to resolve Fabric Loom dependencies. Output JAR is written to `build/libs/`.
+```bash
+gradle build
+```
+
+Gotowy plik JAR znajdzie się w `build/libs/`.
+
+## Freecam
+
+Domyślny bind: F6. Ruch: WASD, Spacja – góra, Shift – dół, Sprint – szybciej.
+Freecam steruje lokalną kamerą (WASD, Spacja, Shift; Sprint przyspiesza). Ruch diagonalny jest normalizowany, a prędkość postaci jest zerowana podczas działania modułu. Po wyłączeniu kamera wraca do gracza.
+
+## NameTags
+
+NameTags są częścią ESP: włącz ESP, a następnie przełącz `Name Tags` w ustawieniach ESP. Nicki są rysowane dla wszystkich widocznych graczy w zasięgu 64 bloków; Ping i Set można wyłączyć osobno. Box jest rysowany wyłącznie na aktualnym celu Aury.
+
+
+## PROXY Scan
+
+PROXY Scan jest dostępny jako osobna pozycja w sekcji KLIENT po lewej stronie menu, poza siatką zwykłych modułów.

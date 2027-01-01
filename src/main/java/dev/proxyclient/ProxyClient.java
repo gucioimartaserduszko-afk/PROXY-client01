@@ -12,6 +12,7 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.BlockTags;
@@ -21,8 +22,8 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ProxyClient implements ClientModInitializer {
     public static final FriendStore FRIENDS = new FriendStore();
-    public static final String[] MODS = {"Armor HUD", "FPS", "Koordynaty", "Cooldown ataku", "Procenty miecza", "TPA alarm", "AutoDripstone", "AutoChat", "Air Stuck", "Anti-Kostka", "AutoZupka", "Health", "PROXY Scan", "Fast Disable", "ESP", "Aura"};
-    private static final String[] IDS = {"armor_hud", "fps", "coords", "cooldown", "sword", "tpa", "auto_dripstone", "auto_chat", "air_stuck", "anti_kostka_toggle", "auto_soup", "health", "proxy_scan", "fast_disable", "esp", "aura"};
+    public static final String[] MODS = {"Armor HUD", "FPS", "Koordynaty", "Cooldown ataku", "Procenty miecza", "TPA alarm", "AutoDripstone", "AutoChat", "Air Stuck", "Anti-Kostka", "AutoZupka", "Health", "PROXY Scan", "Fast Disable", "ESP", "Aura", "Freecam"};
+    private static final String[] IDS = {"armor_hud", "fps", "coords", "cooldown", "sword", "tpa", "auto_dripstone", "auto_chat", "air_stuck", "anti_kostka_toggle", "auto_soup", "health", "proxy_scan", "fast_disable", "esp", "aura", "freecam"};
     public static final boolean[] on = new boolean[MODS.length];
     public static final KeyBinding[] keys = new KeyBinding[MODS.length];
     public static String chatMessage = "Hej, jestem tu nowy";
@@ -32,6 +33,8 @@ public final class ProxyClient implements ClientModInitializer {
     public static int auraRange = 4;
     // Cel jest ustawiany wyłącznie przez aktywną Aurę i używany do rysowania jej Boxa.
     public static PlayerEntity auraTarget = null;
+    private static OtherClientPlayerEntity freecamCamera = null;
+    private static boolean freecamWasActive = false;
     private static long nextChatAt = 0;
     private static boolean wasAirborne = false;
     private static int pendingSoupRestore = -1;
@@ -141,7 +144,7 @@ public final class ProxyClient implements ClientModInitializer {
         int[] defaultBinds = {GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN,
                 GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN,
                 GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_K, GLFW.GLFW_KEY_UNKNOWN,
-                GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN};
+                GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_F6};
         for (int i = 0; i < MODS.length; i++)
             keys[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.proxyclient." + IDS[i],
                     InputUtil.Type.KEYSYM, defaultBinds[i], "category.proxyclient"));
@@ -194,6 +197,9 @@ public final class ProxyClient implements ClientModInitializer {
                     matrices.scale(-0.025f, -0.025f, 0.025f);
                     var text = net.minecraft.text.Text.literal(label);
                     int width = mc.textRenderer.getWidth(text);
+                    // Tlo jest renderowane razem z tekstem przez TextRenderer.
+                    // Nie korzystamy z debugowego RenderLayer, który na części konfiguracji
+                    // nie był widoczny w buforze świata.
                     if (espArmor) {
                         StringBuilder armor = new StringBuilder();
                         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
@@ -210,12 +216,12 @@ public final class ProxyClient implements ClientModInitializer {
                         mc.textRenderer.draw(armorText, -armorWidth / 2f, -10, 0xFFBDE7FF, true,
                                 matrices.peek().getPositionMatrix(), context.consumers(),
                                 net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
-                                0x66000000, 0xF000F0);
+                                0xB8000000, 0xF000F0);
                     }
                     mc.textRenderer.draw(text, -width / 2f, 0, 0xFFFFFFFF, true,
                             matrices.peek().getPositionMatrix(), context.consumers(),
                             net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
-                            0x66000000, 0xF000F0);
+                            0xB8000000, 0xF000F0);
                     matrices.pop();
                 }
             }
@@ -283,6 +289,7 @@ public final class ProxyClient implements ClientModInitializer {
             }
             for (int i = 0; i < keys.length; i++)
                 while (keys[i].wasPressed()) toggle(i);
+            tickFreecam(client);
             if (client.player != null && client.world != null) {
                 // Aura: wybiera najbliższego widocznego gracza (lub gracza pod celownikiem),
                 // obraca widok i atakuje zgodnie z cooldownem Minecrafta.
@@ -354,6 +361,50 @@ public final class ProxyClient implements ClientModInitializer {
             if (System.currentTimeMillis() < tpaUntil && System.currentTimeMillis() > combatUntil) drawTpa(ctx, mc);
             if (System.currentTimeMillis() < toastUntil) drawToast(ctx, mc);
         });
+    }
+
+    // Freecam jest wyłącznie lokalną kamerą: nie przesuwa ani nie teleportuje
+    // prawdziwego gracza po stronie serwera. F6 jest domyślnym bindem modułu.
+    private static void tickFreecam(MinecraftClient mc) {
+        if (mc.player == null || mc.world == null || mc.options == null) {
+            freecamCamera = null;
+            freecamWasActive = false;
+            return;
+        }
+        if (!on[16] || safeMode) {
+            if (freecamWasActive) mc.setCameraEntity(mc.player);
+            freecamCamera = null;
+            freecamWasActive = false;
+            return;
+        }
+        if (freecamCamera == null || freecamCamera.getWorld() != mc.world) {
+            freecamCamera = new OtherClientPlayerEntity(mc.world, mc.player.getGameProfile());
+            freecamCamera.copyPositionAndRotation(mc.player);
+            freecamWasActive = true;
+            mc.setCameraEntity(freecamCamera);
+        }
+        double forward = (mc.options.forwardKey.isPressed() ? 1.0 : 0.0)
+                - (mc.options.backKey.isPressed() ? 1.0 : 0.0);
+        double sideways = (mc.options.leftKey.isPressed() ? 1.0 : 0.0)
+                - (mc.options.rightKey.isPressed() ? 1.0 : 0.0);
+        double vertical = (mc.options.jumpKey.isPressed() ? 1.0 : 0.0)
+                - (mc.options.sneakKey.isPressed() ? 1.0 : 0.0);
+        double speed = mc.options.sprintKey.isPressed() ? 0.85 : 0.35;
+        double length = Math.sqrt(forward * forward + sideways * sideways + vertical * vertical);
+        if (length > 1.0) {
+            forward /= length;
+            sideways /= length;
+            vertical /= length;
+        }
+        double yaw = Math.toRadians(freecamCamera.getYaw());
+        double dx = (-Math.sin(yaw) * forward + Math.cos(yaw) * sideways) * speed;
+        double dz = ( Math.cos(yaw) * forward + Math.sin(yaw) * sideways) * speed;
+        freecamCamera.setPosition(freecamCamera.getX() + dx,
+                freecamCamera.getY() + vertical * speed, freecamCamera.getZ() + dz);
+        freecamCamera.setVelocity(0, 0, 0);
+        // Kamera jest odłączona od gracza; zerujemy rozpęd, aby postać nie ślizgała się
+        // po podłożu podczas używania Freecam.
+        mc.player.setVelocity(0.0, 0.0, 0.0);
     }
 
     private static void tickAura(MinecraftClient mc) {
