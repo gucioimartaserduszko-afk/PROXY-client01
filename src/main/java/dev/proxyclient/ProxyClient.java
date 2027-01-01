@@ -152,6 +152,24 @@ public final class ProxyClient implements ClientModInitializer {
             return player.getEyeY() < pos.getY() && dripSlot(player) >= 0 ? ActionResult.FAIL : ActionResult.PASS;
         });
 
+        // AutoDripstone: cala klapa pod celownikiem na zielono
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            var mc = MinecraftClient.getInstance();
+            if (!on[6] || safeMode || mc.world == null || context.consumers() == null
+                    || !(mc.crosshairTarget instanceof BlockHitResult hit)) return;
+            var pos = hit.getBlockPos();
+            var state = mc.world.getBlockState(pos);
+            if (!state.isIn(BlockTags.TRAPDOORS)) return;
+            var shape = state.getOutlineShape(mc.world, pos);
+            if (shape.isEmpty()) return;
+            var box = shape.getBoundingBox().offset(pos).expand(0.003);
+            var cam = context.camera().getPos();
+            box = box.offset(-cam.x, -cam.y, -cam.z);
+            net.minecraft.client.render.VertexRendering.drawFilledBox(context.matrixStack(),
+                    context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox()),
+                    box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0f, 1f, 0f, 0.45f);
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (akOpen.wasPressed())
                 if (!safeMode && client.currentScreen == null) client.setScreen(new ProxyScreen(9));
@@ -383,7 +401,7 @@ public final class ProxyClient implements ClientModInitializer {
     // ---------- Skan ----------
     public record Seen(String name, String time, float health, ItemStack[] armor, ItemStack hand, int score) {}
     public static final java.util.Map<String, Seen> SEEN = new java.util.LinkedHashMap<>();
-    public static final java.util.LinkedHashSet<String> SAVED = new java.util.LinkedHashSet<>();
+    public static final java.util.LinkedHashSet<String> BLACKLIST = new java.util.LinkedHashSet<>();
     public static boolean scanNetherite = true, weakestFirst = true;
 
     private static boolean netherite(ItemStack s) {
@@ -425,7 +443,7 @@ public final class ProxyClient implements ClientModInitializer {
                 String[] parts = lay.split("\u0001", -1);
                 if (parts.length == 36) layout = parts;
             }
-            for (String n : p.getProperty("scanList", "").split(",")) if (!n.isEmpty()) SAVED.add(n);
+            for (String n : p.getProperty("scanBlacklist", "").split(",")) if (!n.isEmpty()) BLACKLIST.add(n);
             scanNetherite = Boolean.parseBoolean(p.getProperty("scanNetherite", "true"));
             corner = Integer.parseInt(p.getProperty("corner", "0"));
             scale = Float.parseFloat(p.getProperty("scale", "1"));
@@ -468,7 +486,7 @@ public final class ProxyClient implements ClientModInitializer {
         p.setProperty("font", "" + font);
         p.setProperty("ui2", "true");
         p.setProperty("layout", layout == null ? "" : String.join("\u0001", layout));
-        p.setProperty("scanList", String.join(",", SAVED));
+        p.setProperty("scanBlacklist", String.join(",", BLACKLIST));
         p.setProperty("scanNetherite", "" + scanNetherite);
         p.setProperty("corner", "" + corner);
         p.setProperty("scale", "" + scale);
@@ -521,6 +539,9 @@ public final class ProxyClient implements ClientModInitializer {
             java.util.regex.Pattern.compile("(?iu)zab\u00f3jstw\\D*(\\d+)");
     private static final java.util.regex.Pattern DEATHS =
             java.util.regex.Pattern.compile("(?iu)(?:\u015bmierci|zgony|zgon\u00f3w)\\D*(\\d+)");
+
+    /** {zabójstwa, śmierci} z ostatniego odczytanego /stats albo null. */
+    public static int[] statsOf(String nick) { return STATS.get(nick); }
 
     private static void readStats(MinecraftClient client) {
         if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?> screen)) return;

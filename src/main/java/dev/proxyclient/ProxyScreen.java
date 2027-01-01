@@ -395,13 +395,14 @@ public final class ProxyScreen extends Screen {
     private java.util.List<ProxyClient.Seen> seen() {
         var list = new java.util.ArrayList<>(ProxyClient.SEEN.values());
         java.util.Comparator<ProxyClient.Seen> cmp = java.util.Comparator.comparingInt(ProxyClient.Seen::score);
+        list.removeIf(p -> ProxyClient.BLACKLIST.contains(p.name()));
         list.sort(ProxyClient.weakestFirst ? cmp : cmp.reversed());
         return list;
     }
 
     private void drawScan(DrawContext c) {
         button(c, X, 40, 52, "Radar", scanTab == 0);
-        button(c, X + 58, 40, 70, "Lista (" + ProxyClient.SAVED.size() + ")", scanTab == 1);
+        button(c, X + 58, 40, 70, "Blacklist (" + ProxyClient.BLACKLIST.size() + ")", scanTab == 1);
         button(c, X + 134, 40, 74, "Ustawienia", scanTab == 2);
         text(c, "Skan", X + CW - 60, 45, ProxyClient.on[12] ? GREEN : 0xFF85858D);
         toggleSwitch(c, X + CW - 30, 41, ProxyClient.on[12]);
@@ -414,8 +415,9 @@ public final class ProxyScreen extends Screen {
             text(c, "Gracz", X + 10, 99, 0xFF66666E);
             text(c, "HP", X + 128, 99, 0xFF66666E);
             text(c, "Zbroja", X + 162, 99, 0xFF66666E);
-            text(c, "Ręce", X + 252, 99, 0xFF66666E);
-            text(c, "Rank", X + 284, 99, 0xFF66666E);
+            text(c, "Ręce", X + 240, 99, 0xFF66666E);
+            text(c, "#", X + 262, 99, 0xFF66666E);
+            text(c, "Staty", X + 282, 99, 0xFF66666E);
             scanScroll = Math.max(0, Math.min(scanScroll, list.size() - 7));
             for (int n = scanScroll; n < list.size() && n < scanScroll + 7; n++) {
                 var p = list.get(n);
@@ -426,14 +428,16 @@ public final class ProxyScreen extends Screen {
                 text(c, String.valueOf(Math.round(p.health() / 2f)), X + 128, y + 9, 0xFFFF6B6B);
                 for (int i = 0; i < 4; i++)
                     if (!p.armor()[i].isEmpty()) c.drawItem(p.armor()[i], X + 160 + i * 20, y + 4);
-                if (!p.hand().isEmpty()) c.drawItem(p.hand(), X + 252, y + 4);
-                text(c, "#" + (n + 1), X + 286, y + 9, ProxyClient.accent);
-                boolean kept = ProxyClient.SAVED.contains(p.name());
-                button(c, X + CW - 56, y + 4, 50, kept ? "Saved" : "Save", !kept);
+                if (!p.hand().isEmpty()) c.drawItem(p.hand(), X + 240, y + 4);
+                text(c, "#" + (n + 1), X + 260, y + 9, ProxyClient.accent);
+                int[] st = ProxyClient.statsOf(p.name());
+                text(c, "K: " + (st == null || st[0] < 0 ? "?" : st[0]), X + 282, y + 4, 0xFFE8EAED);
+                text(c, "D: " + (st == null || st[1] < 0 ? "?" : st[1]), X + 282, y + 15, 0xFFA0A0A8);
+                button(c, X + CW - 54, y + 4, 52, "Blacklist", true);
             }
         } else if (scanTab == 1) {
-            if (ProxyClient.SAVED.isEmpty()) text(c, "Lista jest pusta. Użyj Save na radarze.", X, 70, 0xFFA0A0A8);
-            var names = new java.util.ArrayList<>(ProxyClient.SAVED);
+            if (ProxyClient.BLACKLIST.isEmpty()) text(c, "Blacklist jest pusta.", X, 70, 0xFFA0A0A8);
+            var names = new java.util.ArrayList<>(ProxyClient.BLACKLIST);
             scanScroll = Math.max(0, Math.min(scanScroll, names.size() - 11));
             for (int n = scanScroll; n < names.size() && n < scanScroll + 11; n++) {
                 int y = 64 + (n - scanScroll) * 21;
@@ -458,15 +462,15 @@ public final class ProxyScreen extends Screen {
             else if (in(mx, my, X + 98, 62, 44, 17)) { ProxyClient.SEEN.clear(); scanScroll = 0; }
             var list = seen();
             for (int n = scanScroll; n < list.size() && n < scanScroll + 7; n++)
-                if (in(mx, my, X + CW - 56, 114 + (n - scanScroll) * 27, 50, 17)) {
-                    ProxyClient.SAVED.add(list.get(n).name());
+                if (in(mx, my, X + CW - 54, 114 + (n - scanScroll) * 27, 52, 17)) {
+                    ProxyClient.BLACKLIST.add(list.get(n).name());
                     ProxyClient.save();
                 }
         } else if (scanTab == 1) {
-            var names = new java.util.ArrayList<>(ProxyClient.SAVED);
+            var names = new java.util.ArrayList<>(ProxyClient.BLACKLIST);
             for (int n = scanScroll; n < names.size() && n < scanScroll + 11; n++)
                 if (in(mx, my, X + CW - 20, 64 + (n - scanScroll) * 21, 20, 18)) {
-                    ProxyClient.SAVED.remove(names.get(n));
+                    ProxyClient.BLACKLIST.remove(names.get(n));
                     ProxyClient.save();
                 }
         } else {
