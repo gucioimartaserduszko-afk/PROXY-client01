@@ -404,6 +404,10 @@ public final class ProxyClient implements ClientModInitializer {
             sideways /= length;
             vertical /= length;
         }
+        // The detached camera must follow mouse look; otherwise the view can lag
+        // behind the player's rotation and appear to shake while turning.
+        freecamCamera.setYaw(mc.player.getYaw());
+        freecamCamera.setPitch(mc.player.getPitch());
         double yaw = Math.toRadians(freecamCamera.getYaw());
         double dx = (-Math.sin(yaw) * forward + Math.cos(yaw) * sideways) * speed;
         double dz = ( Math.cos(yaw) * forward + Math.sin(yaw) * sideways) * speed;

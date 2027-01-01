@@ -18,7 +18,7 @@ public final class ProxyScreen extends Screen {
             "Twoja pozycja XYZ", "Ladowanie ataku w %", "Miecz gracza w celowniku", "Alarm prosby o teleport",
             "LPM: dripstone pod klape", "Wiadomosc cykliczna z limitem", "Zatrzymanie w powietrzu", "Zapis i powrot ukladu eq",
             "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Kwadratowa ramka i Name Tags", "Automatyczne uderzanie widocznego gracza", "Swobodna kamera bez ruchu postaci"};
-    private static final int W = 600, H = 320, R = 36, X = 140, CW = 458, GREEN = 0xFF4ADE80;
+    private static final int W = 640, H = 360, R = 36, X = 130, CW = 500, GREEN = 0xFF4ADE80;
     // ESP i Aura są przypięte na początku, aby były widoczne od razu po otwarciu listy modów.
     private static final int[] MOD_DISPLAY_ORDER = {14, 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13};
     private static final String[] PARTS = {"Nick", "Set", "Miecz", "%"};
@@ -39,7 +39,10 @@ public final class ProxyScreen extends Screen {
     private final TextFieldWidget[] fakes = new TextFieldWidget[7];
     private final long opened = System.currentTimeMillis();
     private int tab = 0, selected = -1, sub = 0, bindWhat = 0;
-    private boolean binding, onlyOn, pickBg, moving, resizing;
+    private boolean binding, onlyOn, pickBg, moving, resizing, scrollDragging;
+    private int resizeMode;
+    private double resizeMouseX, resizeMouseY;
+    private float resizeStartLeft, resizeStartTop, resizeStartScale;
     private TextFieldWidget nameField, search, chatField;
     private int scroll = 0;
     private int scanTab = 0, scanScroll = 0, openOn = -1;
@@ -170,8 +173,8 @@ public final class ProxyScreen extends Screen {
     }
 
     private int gridColumns() {
-        // Przy większym rozmiarze okna pokazujemy trzy karty obok siebie.
-        return ProxyClient.scale >= 1.18f ? 3 : 2;
+        // Trzy kolumny jak w AvoidClient; przy bardzo małym GUI wracamy do dwóch.
+        return ProxyClient.scale < 0.78f ? 2 : 3;
     }
 
     private int pageSize() { return gridColumns() * 2; }
@@ -189,7 +192,7 @@ public final class ProxyScreen extends Screen {
         round(c, 0, 0, W, H, (ProxyClient.bg & 0xFFFFFF) | ((255 - ProxyClient.see * 25) << 24));
         c.fill(X - 10, 1, X - 9, H - 1, shade(23));
 
-        round(c, 8, 8, 24, 24, accent);
+        round(c, 8, 7, 28, 28, accent);
         c.getMatrices().push();
         c.getMatrices().translate(15, 13, 0);
         c.getMatrices().scale(1.6f, 1.6f, 1);
@@ -224,6 +227,14 @@ public final class ProxyScreen extends Screen {
         c.fill(X - 9, 32, W - 1, 33, shade(23));
         if (ProxyClient.footer) round(c, X, H - 15, 5, 5, GREEN);
         if (ProxyClient.footer) text(c, "Klient aktywny  -  włączone: " + count + "/" + ProxyClient.MODS.length + (ProxyClient.safeMode ? "  •  SAFE MODE" : ""), X + 10, H - 16, 0xFF85858D);
+        // Subtelne uchwyty zmiany rozmiaru na krawędziach i narożnikach.
+        int grip = 0xFF55555F;
+        for (int k = 0; k < 3; k++) {
+            c.fill(W - 5 - k * 3, H - 5, W - 4 - k * 3, H - 4, grip);
+            c.fill(2 + k * 3, H - 5, 3 + k * 3, H - 4, grip);
+            c.fill(W - 5 - k * 3, 2, W - 4 - k * 3, 3, grip);
+            c.fill(2 + k * 3, 2, 3 + k * 3, 3, grip);
+        }
 
         if (tab == 0) {
             if (selected < 0) {
@@ -234,10 +245,11 @@ public final class ProxyScreen extends Screen {
                 var list = shown();
                 scroll = Math.min(scroll, maxScroll());
                 int cols = gridColumns(), page = pageSize();
-                int cardW = (CW - (cols - 1) * 8) / cols;
+                int gap = 14;
+                int cardW = (CW - (cols - 1) * gap) / cols;
                 for (int n = scroll * page; n < list.size() && n < (scroll + 1) * page; n++) {
                     int local = n - scroll * page;
-                    int i = list.get(n), x = X + (local % cols) * (cardW + 8), y = 66 + (local / cols) * 106;
+                    int i = list.get(n), x = X + (local % cols) * (cardW + gap), y = 66 + (local / cols) * 112;
                     boolean on = ProxyClient.on[i];
                     card(c, x, y, cardW, 98, shade(10), shade(26));
                     round(c, x + 10, y + 10, 23, 23, shade(30));
@@ -252,9 +264,12 @@ public final class ProxyScreen extends Screen {
                     round(c, toggleX, y + 74, 30, 14, on ? accent : shade(41));
                     round(c, x + (on ? cardW - 22 : cardW - 38), y + 76, 10, 10, 0xFFFFFFFF);
                 }
+                int trackY = 66, trackH = H - 114;
                 int total = maxScroll() + 1;
-                round(c, W - 7, 66, 4, 204, shade(18));
-                round(c, W - 7, 66 + scroll * (204 / total), 4, Math.max(12, 204 / total), accent);
+                int thumbH = Math.max(24, trackH / total);
+                int thumbY = trackY + (total <= 1 ? 0 : (trackH - thumbH) * scroll / (total - 1));
+                round(c, W - 9, trackY, 5, trackH, shade(18));
+                round(c, W - 9, thumbY, 5, thumbH, accent);
             } else if (selected == 9) {
                 drawKostka(c);
             } else if (selected == 12) {
@@ -539,7 +554,33 @@ public final class ProxyScreen extends Screen {
                     net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK, 1f));
         for (int i = 0; tab == 2 && i < 4; i++)
             if (in(mx, my, X + SUBX[i], 8, SUBW[i], 17)) { sub = i; binding = false; return true; }
-        if (button == 0 && in(mx, my, W - 14, H - 14, 14, 14)) return resizing = true;
+        if (button == 0 && tab == 0 && selected < 0 && in(mx, my, W - 14, 66, 14, H - 114)) {
+            int trackY = 66, trackH = H - 114, total = maxScroll() + 1;
+            int thumbH = Math.max(24, trackH / total);
+            int thumbY = trackY + (total <= 1 ? 0 : (trackH - thumbH) * scroll / (total - 1));
+            scrollDragging = true;
+            if (my < thumbY || my >= thumbY + thumbH) {
+                scroll = Math.max(0, Math.min(total - 1,
+                        (int)Math.round((my - trackY - thumbH / 2.0) * (total - 1) / Math.max(1, trackH - thumbH))));
+            }
+            return true;
+        }
+        if (button == 0) {
+            int edge = 9;
+            boolean leftEdge = mx >= 0 && mx <= edge;
+            boolean rightEdge = mx >= W - edge && mx <= W;
+            boolean topEdge = my >= 0 && my <= edge;
+            boolean bottomEdge = my >= H - edge && my <= H;
+            if (leftEdge || rightEdge || topEdge || bottomEdge) {
+                resizeMode = (leftEdge ? 1 : 0) | (rightEdge ? 2 : 0)
+                        | (topEdge ? 4 : 0) | (bottomEdge ? 8 : 0);
+                if (resizeMode == 0) resizeMode = 10;
+                resizing = true;
+                resizeMouseX = screenX; resizeMouseY = screenY;
+                resizeStartLeft = left(); resizeStartTop = top(); resizeStartScale = ProxyClient.scale;
+                return true;
+            }
+        }
         if (button == 0 && in(mx, my, 0, 0, X - 10, 36)) return moving = true;
         for (int i = 0; i < 3; i++)
             if (in(mx, my, 6, 51 + i * 17, 108, 15)) { open(i); return true; }
@@ -553,10 +594,11 @@ public final class ProxyScreen extends Screen {
             if (in(mx, my, X + 76, 40, 66, 17)) { onlyOn = true; return true; }
             var list = shown();
             int cols = gridColumns(), page = pageSize();
-            int cardW = (CW - (cols - 1) * 8) / cols;
+            int gap = 14;
+                int cardW = (CW - (cols - 1) * gap) / cols;
             for (int n = scroll * page; n < list.size() && n < (scroll + 1) * page; n++) {
                 int local = n - scroll * page;
-                int i = list.get(n), x = X + (local % cols) * (cardW + 8), y = 66 + (local / cols) * 106;
+                int i = list.get(n), x = X + (local % cols) * (cardW + gap), y = 66 + (local / cols) * 112;
                 if (!in(mx, my, x, y, cardW, 98)) continue;
                 if (button == 1 || in(mx, my, x + 10, y + 72, Math.min(90, cardW - 58), 17)) selected = i;
                 else ProxyClient.toggle(i);
@@ -682,25 +724,48 @@ public final class ProxyScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double h, double v) {
-        if (tab == 0 && selected == 12) scanScroll = Math.max(0, scanScroll - (int) Math.signum(v));
-        else scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(v)));
-        return true;
+        double lx = localX(mx), ly = localY(my);
+        if (tab == 0 && selected == 12 && in(lx, ly, X, 40, CW, H - 55)) {
+            scanScroll = Math.max(0, scanScroll - (int)Math.signum(v));
+            return true;
+        }
+        if (tab == 0 && selected < 0 && in(lx, ly, X, 40, CW, H - 55)) {
+            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int)Math.signum(v)));
+            return true;
+        }
+        return super.mouseScrolled(mx, my, h, v);
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (scrollDragging) {
+            int trackY = 66, trackH = H - 114, total = maxScroll() + 1;
+            int thumbH = Math.max(24, trackH / total);
+            double ly = localY(my);
+            scroll = Math.max(0, Math.min(total - 1,
+                    (int)Math.round((ly - trackY - thumbH / 2.0) * (total - 1) / Math.max(1, trackH - thumbH))));
+            return true;
+        }
         if (moving) {
             ProxyClient.offX += (float) dx;
             ProxyClient.offY += (float) dy;
             return true;
         }
         if (resizing) {
-            float l = left(), t = top();
-            float s = (float) Math.max(0.6, Math.min(1.6, (mx - l) / W));
-            ProxyClient.scale = s;
-            // lewy gorny rog zostaje w miejscu
-            ProxyClient.offX = l - (width - W * s) / 2;
-            ProxyClient.offY = t - (height - H * s) / 2;
+            float startRight = resizeStartLeft + W * resizeStartScale;
+            float startBottom = resizeStartTop + H * resizeStartScale;
+            double sx = Double.NaN, sy = Double.NaN;
+            if ((resizeMode & 2) != 0) sx = (mx - resizeStartLeft) / W;
+            if ((resizeMode & 1) != 0) sx = (startRight - mx) / W;
+            if ((resizeMode & 8) != 0) sy = (my - resizeStartTop) / H;
+            if ((resizeMode & 4) != 0) sy = (startBottom - my) / H;
+            double candidate = Double.isNaN(sx) ? sy : Double.isNaN(sy) ? sx : (sx + sy) / 2.0;
+            float scale = (float)Math.max(0.60, Math.min(1.60, candidate));
+            float newLeft = (resizeMode & 1) != 0 ? startRight - W * scale : resizeStartLeft;
+            float newTop = (resizeMode & 4) != 0 ? startBottom - H * scale : resizeStartTop;
+            ProxyClient.scale = scale;
+            ProxyClient.offX = newLeft - (width - W * scale) / 2;
+            ProxyClient.offY = newTop - (height - H * scale) / 2;
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
