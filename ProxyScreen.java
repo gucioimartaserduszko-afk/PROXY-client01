@@ -11,11 +11,16 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ProxyScreen extends Screen {
     private static final String[] TABS = {"Mody", "Znajomi", "Ustawienia"};
-    private static final String[] FONTS = {"Geist", "Poppins", "Roboto", "Montserrat", "Minecraft"};
+    private static final String[] FONTS = {"DM Sans", "Poppins", "Roboto", "Montserrat", "Minecraft"};
     private static final String[] CORNERS = {"prawy dol", "lewy dol", "prawa gora", "lewa gora"};
     private static final String[] DESC = {"Zbroja i liczba totemow", "Licznik klatek na sekunde",
-            "Twoja pozycja XYZ", "Ladowanie ataku w %"};
-    private static final int W = 440, H = 270, R = 36, X = 118, CW = 312, GREEN = 0xFF4ADE80;
+            "Twoja pozycja XYZ", "Ladowanie ataku w %",
+            "Miecz gracza w celowniku"};
+    private static final int W = 440, H = 310, R = 36, X = 118, CW = 312, GREEN = 0xFF4ADE80;
+    private static final String[] PARTS = {"Nick", "Set", "Miecz", "%"};
+    private static final String[] THEMES = {"Ciemny", "Polnoc", "Grafit", "Fiolet", "Las", "Bordo"};
+    private static final int[] THEME_BG = {0xFF0B0B0F, 0xFF0A1020, 0xFF1A1A1C, 0xFF160F24, 0xFF0B1710, 0xFF1C0C10};
+    private static final String[] ROUNDS = {"brak", "male", "srednie", "duze"};
     private int tab = 0, selected = -1;
     private boolean binding, onlyOn, pickBg, moving, resizing;
     private TextFieldWidget nameField;
@@ -34,7 +39,7 @@ public final class ProxyScreen extends Screen {
     }
 
     private static void round(DrawContext c, int x, int y, int w, int h, int color) {
-        int r = Math.min(24, h * 2), W4 = w * 4, H4 = h * 4;
+        int r = Math.min(ProxyClient.radius * 12, h * 2), W4 = w * 4, H4 = h * 4;
         c.getMatrices().push();
         c.getMatrices().translate(x, y, 0);
         c.getMatrices().scale(0.25f, 0.25f, 1);
@@ -53,9 +58,16 @@ public final class ProxyScreen extends Screen {
         round(c, x + 1, y + 1, w - 2, h - 2, color);
     }
 
+    // wszystkie kolory kafelkow wynikaja z koloru tla, wiec motyw zmienia cale GUI
+    private static int shade(int n) {
+        int b = ProxyClient.bg;
+        return 0xFF000000 | (Math.min(255, (b >> 16 & 255) + n) << 16)
+                | (Math.min(255, (b >> 8 & 255) + n) << 8) | Math.min(255, (b & 255) + n);
+    }
+
     private void text(DrawContext c, String s, int x, int y, int color) {
         Identifier id = ProxyClient.font == 4 ? Identifier.of("minecraft", "default")
-                : Identifier.of("proxyclient", FONTS[ProxyClient.font].toLowerCase(java.util.Locale.ROOT));
+                : Identifier.of("proxyclient", FONTS[ProxyClient.font].replace(" ", "").toLowerCase(java.util.Locale.ROOT));
         c.drawText(textRenderer, Text.literal(s).styled(st -> st.withFont(id)), x, y, color, false);
     }
 
@@ -83,14 +95,14 @@ public final class ProxyScreen extends Screen {
     // kafelki na liscie: tylko wlaczone albo wszystkie
     private java.util.List<Integer> shown() {
         var list = new java.util.ArrayList<Integer>();
-        for (int i = 0; i < 4; i++) if (!onlyOn || ProxyClient.on[i]) list.add(i);
+        for (int i = 0; i < 5; i++) if (!onlyOn || ProxyClient.on[i]) list.add(i);
         return list;
     }
 
     private void panel(DrawContext c) {
         int accent = ProxyClient.accent, count = 0;
-        card(c, 0, 0, W, H, ProxyClient.bg, 0xFF26262E);
-        c.fill(X - 10, 1, X - 9, H - 1, 0xFF22222A);
+        card(c, 0, 0, W, H, ProxyClient.bg, shade(27));
+        c.fill(X - 10, 1, X - 9, H - 1, shade(23));
 
         round(c, 8, 8, 24, 24, accent);
         c.getMatrices().push();
@@ -104,53 +116,57 @@ public final class ProxyScreen extends Screen {
         text(c, "KLIENT", 10, 41, 0xFF66666E);
         for (int i = 0; i < 3; i++) {
             int y = 51 + i * 17;
-            if (tab == i) round(c, 6, y, 96, 15, 0xFF23232C);
+            if (tab == i) round(c, 6, y, 96, 15, shade(24));
             text(c, TABS[i], 14, y + 4, tab == i ? 0xFFFFFFFF : 0xFFA5A5AD);
         }
         text(c, "MODY", 10, 108, 0xFF66666E);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             int y = 118 + i * 17;
-            if (tab == 0 && selected == i) round(c, 6, y, 96, 15, 0xFF23232C);
-            text(c, i == 3 ? "Cooldown" : ProxyClient.MODS[i], 14, y + 4, 0xFFA5A5AD);
+            if (tab == 0 && selected == i) round(c, 6, y, 96, 15, shade(24));
+            text(c, i == 3 ? "Cooldown" : i == 4 ? "Procenty" : ProxyClient.MODS[i], 14, y + 4, 0xFFA5A5AD);
             round(c, 91, y + 5, 5, 5, ProxyClient.on[i] ? GREEN : 0xFF4A4A52);
             if (ProxyClient.on[i]) count++;
         }
 
         text(c, TABS[tab], X, 14, 0xFFFFFFFF);
-        c.fill(X - 9, 32, W - 1, 33, 0xFF22222A);
+        c.fill(X - 9, 32, W - 1, 33, shade(23));
         round(c, X, H - 15, 5, 5, GREEN);
-        text(c, "Klient aktywny  -  wlaczone: " + count + "/4", X + 10, H - 16, 0xFF85858D);
+        text(c, "Klient aktywny  -  wlaczone: " + count + "/5", X + 10, H - 16, 0xFF85858D);
 
         if (tab == 0) {
             button(c, X, 40, 70, "Wszystkie", !onlyOn);
             button(c, X + 76, 40, 66, "Wlaczone", onlyOn);
             var list = shown();
             for (int n = 0; n < list.size(); n++) {
-                int i = list.get(n), x = X + (n % 2) * 161, y = 64 + (n / 2) * 58;
+                int i = list.get(n), x = X + (n % 2) * 161, y = 64 + (n / 2) * 52;
                 boolean on = ProxyClient.on[i];
-                card(c, x, y, 151, 52, 0xFF15151B, selected == i ? accent : 0xFF25252D);
+                card(c, x, y, 151, 47, shade(10), selected == i ? accent : shade(26));
                 text(c, ProxyClient.MODS[i], x + 9, y + 8, 0xFFFFFFFF);
-                round(c, x + 118, y + 6, 24, 12, on ? accent : 0xFF34343C);
+                round(c, x + 118, y + 6, 24, 12, on ? accent : shade(41));
                 round(c, x + (on ? 132 : 120), y + 8, 8, 8, 0xFFFFFFFF);
-                text(c, DESC[i], x + 9, y + 22, 0xFF85858D);
-                round(c, x + 8, y + 35, 80, 12, 0xFF202028);
-                text(c, "Klawisz: " + keyName(i), x + 13, y + 37, 0xFFA5A5AD);
+                text(c, DESC[i], x + 9, y + 20, 0xFF85858D);
+                round(c, x + 8, y + 32, 80, 12, shade(21));
+                text(c, "Klawisz: " + keyName(i), x + 13, y + 34, 0xFFA5A5AD);
             }
             if (selected >= 0) {
-                card(c, X, 184, CW, 52, 0xFF121218, 0xFF25252D);
-                text(c, ProxyClient.MODS[selected], X + 10, 192, 0xFFFFFFFF);
-                text(c, "X", X + CW - 16, 192, 0xFF85858D);
-                button(c, X + 10, 210, CW - 20, binding ? "Nacisnij klawisz... (ESC = brak)"
+                card(c, X, 220, CW, 70, shade(7), shade(26));
+                text(c, ProxyClient.MODS[selected], X + 10, 227, 0xFFFFFFFF);
+                text(c, "X", X + CW - 16, 227, 0xFF85858D);
+                button(c, X + 10, 242, CW - 20, binding ? "Nacisnij klawisz... (ESC = brak)"
                         : "Klawisz przelaczania: " + keyName(selected), false);
+                if (selected == 4) {
+                    for (int i = 0; i < 4; i++) button(c, X + 10 + i * 48, 265, 45, PARTS[i], ProxyClient.show[i]);
+                    button(c, X + 204, 265, 98, ProxyClient.hotbar ? "Nad paskiem" : "Przy celu", false);
+                }
             }
         } else if (tab == 1) {
-            card(c, X, 44, 240, 20, 0xFF15151B, 0xFF25252D);
+            card(c, X, 44, 240, 20, shade(10), shade(26));
             if (nameField.getText().isEmpty()) text(c, "Nazwa gracza...", X + 12, 51, 0xFF66666E);
             button(c, X + 248, 45, 64, "Dodaj", true);
             int y = 72;
             for (String name : ProxyClient.FRIENDS.all()) {
                 if (y > H - 40) break;
-                round(c, X, y, CW, 18, 0xFF15151B);
+                round(c, X, y, CW, 18, shade(10));
                 text(c, name, X + 10, y + 5, 0xFFE8EAED);
                 text(c, "x", X + CW - 14, y + 5, 0xFFFF5566);
                 y += 21;
@@ -166,12 +182,15 @@ public final class ProxyScreen extends Screen {
                 button(c, X + 130, 40 + i * 20, 182, FONTS[i], ProxyClient.font == i);
             button(c, X, 156, CW, "Powiadomienia: " + CORNERS[ProxyClient.corner], false);
             button(c, X, 180, CW, "Reset wygladu", false);
+            for (int i = 0; i < 6; i++)
+                button(c, X + i * 53, 204, 50, THEMES[i], ProxyClient.bg == THEME_BG[i]);
+            button(c, X, 228, CW, "Zaokraglenie rogow: " + ROUNDS[ProxyClient.radius], false);
         }
         for (int i = 4; i <= 10; i += 3) c.fill(W - i, H - 4, W - i + 1, H - 3, 0xFF85858D);
     }
 
     private void button(DrawContext c, int x, int y, int w, String label, boolean on) {
-        round(c, x, y, w, 17, on ? ProxyClient.accent : 0xFF202028);
+        round(c, x, y, w, 17, on ? ProxyClient.accent : shade(21));
         text(c, label, x + 7, y + 5, on ? 0xFF000000 : 0xFFD5D5DA);
     }
 
@@ -196,22 +215,27 @@ public final class ProxyScreen extends Screen {
         if (button == 0 && in(mx, my, 0, 0, X - 10, 36)) return moving = true;
         for (int i = 0; i < 3; i++)
             if (in(mx, my, 6, 51 + i * 17, 96, 15)) { open(i); return true; }
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
             if (in(mx, my, 6, 118 + i * 17, 96, 15)) { open(0); selected = i; onlyOn = false; return true; }
         if (tab == 0) {
             if (in(mx, my, X, 40, 70, 17)) { onlyOn = false; return true; }
             if (in(mx, my, X + 76, 40, 66, 17)) { onlyOn = true; return true; }
             var list = shown();
             for (int n = 0; n < list.size(); n++) {
-                int i = list.get(n), x = X + (n % 2) * 161, y = 64 + (n / 2) * 58;
-                if (!in(mx, my, x, y, 151, 52)) continue;
+                int i = list.get(n), x = X + (n % 2) * 161, y = 64 + (n / 2) * 52;
+                if (!in(mx, my, x, y, 151, 47)) continue;
                 binding = false;
-                if (button == 1 || in(mx, my, x + 8, y + 35, 80, 12)) selected = i;
+                if (button == 1 || in(mx, my, x + 8, y + 32, 80, 12)) selected = i;
                 else ProxyClient.toggle(i);
                 return true;
             }
-            if (selected >= 0 && in(mx, my, X + CW - 22, 188, 18, 16)) { selected = -1; binding = false; return true; }
-            if (selected >= 0 && in(mx, my, X + 10, 210, CW - 20, 17)) { binding = true; return true; }
+            if (selected >= 0 && in(mx, my, X + CW - 22, 223, 18, 16)) { selected = -1; binding = false; return true; }
+            if (selected >= 0 && in(mx, my, X + 10, 242, CW - 20, 17)) { binding = true; return true; }
+            if (selected == 4) {
+                for (int i = 0; i < 4; i++)
+                    if (in(mx, my, X + 10 + i * 48, 265, 45, 17)) { ProxyClient.show[i] = !ProxyClient.show[i]; return true; }
+                if (in(mx, my, X + 204, 265, 98, 17)) { ProxyClient.hotbar = !ProxyClient.hotbar; return true; }
+            }
         } else if (tab == 1) {
             if (in(mx, my, X + 248, 45, 64, 17)) { addFriend(); return true; }
             int y = 72;
@@ -232,6 +256,9 @@ public final class ProxyScreen extends Screen {
             for (int i = 0; i < FONTS.length; i++)
                 if (in(mx, my, X + 130, 40 + i * 20, 182, 17)) { ProxyClient.font = i; return true; }
             if (in(mx, my, X, 156, CW, 17)) { ProxyClient.corner = (ProxyClient.corner + 1) % 4; return true; }
+            for (int i = 0; i < 6; i++)
+                if (in(mx, my, X + i * 53, 204, 50, 17)) { ProxyClient.bg = THEME_BG[i]; return true; }
+            if (in(mx, my, X, 228, CW, 17)) { ProxyClient.radius = (ProxyClient.radius + 1) % 4; return true; }
             if (in(mx, my, X, 180, CW, 17)) {
                 ProxyClient.scale = 1;
                 ProxyClient.offX = ProxyClient.offY = 0;
