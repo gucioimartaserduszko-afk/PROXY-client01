@@ -1,0 +1,8 @@
+{
+ "key.proxyclient.open_gui": "Open PROXY CLIENT",
+ "key.proxyclient.armor_hud": "Toggle Armor HUD",
+ "category.proxyclient": "GG Proxy Client",
+ "key.proxyclient.fps": "Toggle FPS",
+ "key.proxyclient.coords": "Toggle Coords",
+ "key.proxyclient.cooldown": "Toggle Cooldown"
+}
