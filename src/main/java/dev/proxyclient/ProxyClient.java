@@ -415,9 +415,9 @@ public final class ProxyClient implements ClientModInitializer {
         if (mc.player.input != null) {
             mc.player.input.movementForward = 0.0f;
             mc.player.input.movementSideways = 0.0f;
-            mc.player.input.jumping = false;
-            mc.player.input.sneaking = false;
         }
+        // Keep the real player stationary while the detached camera moves.
+        mc.player.setVelocity(0.0, 0.0, 0.0);
         if (mc.getCameraEntity() != freecamCamera) mc.setCameraEntity(freecamCamera);
     }
 
