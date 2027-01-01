@@ -19,6 +19,8 @@ public final class ProxyScreen extends Screen {
             "LPM: dripstone pod klape", "Wiadomosc cykliczna z limitem", "Zatrzymanie w powietrzu", "Zapis i powrot ukladu eq",
             "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Ramka i informacje o graczu", "Modul walki (ustawienia)"};
     private static final int W = 520, H = 320, R = 36, X = 130, CW = 378, GREEN = 0xFF4ADE80;
+    // Najważniejsze dodatkowe moduły są na początku listy, aby były widoczne od razu.
+    private static final int[] MOD_DISPLAY_ORDER = {14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
     private static final String[] PARTS = {"Nick", "Set", "Miecz", "%"};
     private static final String[] THEMES = {"Ciemny", "Polnoc", "Grafit", "Fiolet", "Las", "Bordo"};
     private static final int[] THEME_BG = {0xFF0B0B0F, 0xFF0A1020, 0xFF1A1A1C, 0xFF160F24, 0xFF0B1710, 0xFF1C0C10};
@@ -161,7 +163,7 @@ public final class ProxyScreen extends Screen {
     private java.util.List<Integer> shown() {
         var list = new java.util.ArrayList<Integer>();
         String q = search.getText().toLowerCase(java.util.Locale.ROOT);
-        for (int i = 0; i < ProxyClient.MODS.length; i++)
+        for (int i : MOD_DISPLAY_ORDER)
             if ((!onlyOn || ProxyClient.on[i]) && ProxyClient.MODS[i].toLowerCase(java.util.Locale.ROOT).contains(q))
                 list.add(i);
         return list;
@@ -197,8 +199,9 @@ public final class ProxyScreen extends Screen {
             text(c, TABS[i], 28, y + 4, tab == i ? 0xFFFFFFFF : 0xFFA5A5AD);
         }
         text(c, "MODY", 10, 106, 0xFF66666E);
-        for (int i = 0; i < ProxyClient.MODS.length; i++) {
-            int y = 117 + i * 11;
+        for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++) {
+            int i = MOD_DISPLAY_ORDER[row];
+            int y = 117 + row * 11;
             boolean sel = tab == 0 && selected == i;
             if (ProxyClient.on[i]) count++;
             if (sel) round(c, 6, y, 108, 13, shade(24));
@@ -525,8 +528,8 @@ public final class ProxyScreen extends Screen {
         if (button == 0 && in(mx, my, 0, 0, X - 10, 36)) return moving = true;
         for (int i = 0; i < 3; i++)
             if (in(mx, my, 6, 51 + i * 17, 108, 15)) { open(i); return true; }
-        for (int i = 0; i < ProxyClient.MODS.length; i++)
-            if (in(mx, my, 6, 117 + i * 11, 108, 13)) { open(0); selected = i; return true; }
+        for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++)
+            if (in(mx, my, 6, 117 + row * 11, 108, 13)) { open(0); selected = MOD_DISPLAY_ORDER[row]; return true; }
         if (tab == 0 && selected == 9) { clickKostka(mx, my); return true; }
         if (tab == 0 && selected == 12) { clickScan(mx, my); return true; }
         if (tab == 0 && selected < 0) {
