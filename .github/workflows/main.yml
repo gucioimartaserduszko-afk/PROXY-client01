@@ -19,12 +19,7 @@ jobs:
         with:
           gradle-version: '8.11'
 
-        - run: unzip -q "$(ls GG-PROXY-CLIENT-0*.zip | sort -V | tail -1)" -d work
+      - run: unzip -q "$(ls GG-PROXY-CLIENT-0*.zip | sort -V | tail -1)" -d work
 
       - run: gradle build
-        working-directory: work/PROXY-CLIENT
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GG-PROXY-0.5.0
-          path: work/PROXY-CLIENT/build/libs/*.jar
+        working-directory:
