@@ -154,6 +154,69 @@ public final class ProxyClient implements ClientModInitializer {
             return dripSlot(player) >= 0 ? ActionResult.FAIL : ActionResult.PASS;
         });
 
+        // ESP: kwadratowa ramka 3D i czytelny Name Tag nad graczem.
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            var mc = MinecraftClient.getInstance();
+            if (safeMode || mc.player == null || mc.world == null || context.consumers() == null
+                    || !on[14] || (!espBox && !espNick)) return;
+            var camera = context.camera();
+            var cam = camera.getPos();
+            for (PlayerEntity target : mc.world.getPlayers()) {
+                if (target == mc.player || !target.isAlive() || target.isInvisible()) continue;
+                if (mc.player.squaredDistanceTo(target) > 64.0 * 64.0) continue;
+                if (espBox) {
+                    var box = target.getBoundingBox().expand(0.035).offset(-cam.x, -cam.y, -cam.z);
+                    net.minecraft.client.render.VertexRendering.drawFilledBox(context.matrixStack(),
+                            context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox()),
+                            box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
+                            0.58f, 0.20f, 0.92f, 0.28f);
+                    net.minecraft.client.render.VertexRendering.drawBox(context.matrixStack(),
+                            context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getLines()),
+                            box, 0.72f, 0.22f, 1.0f, 0.95f);
+                }
+                if (espNick) {
+                    String label = target.getName().getString();
+                    if (espPing && mc.getNetworkHandler() != null) {
+                        var entry = mc.getNetworkHandler().getPlayerListEntry(target.getUuid());
+                        if (entry != null) label += "  " + entry.getLatency() + "ms";
+                    }
+                    label += "  " + String.format(java.util.Locale.ROOT, "%.1f❤", target.getHealth() / 2.0f);
+                    var matrices = context.matrixStack();
+                    matrices.push();
+                    matrices.translate(target.getX() - cam.x,
+                            target.getY() + target.getHeight() + 0.32 - cam.y,
+                            target.getZ() - cam.z);
+                    matrices.multiply(camera.getRotation());
+                    matrices.scale(-0.025f, -0.025f, 0.025f);
+                    var text = net.minecraft.text.Text.literal(label);
+                    int width = mc.textRenderer.getWidth(text);
+                    if (espArmor) {
+                        StringBuilder armor = new StringBuilder();
+                        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                            ItemStack stack = target.getEquippedStack(slot);
+                            String value = stack.isEmpty() ? "--" : (stack.isDamageable()
+                                    ? Integer.toString((stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage()) + "%"
+                                    : "100%");
+                            if (armor.length() > 0) armor.append("  ");
+                            armor.append(value);
+                        }
+                        var armorText = net.minecraft.text.Text.literal(armor.toString());
+                        int armorWidth = mc.textRenderer.getWidth(armorText);
+                        mc.textRenderer.draw(armorText, -armorWidth / 2f, -10, 0xFFBDE7FF, true,
+                                matrices.peek().getPositionMatrix(), context.consumers(),
+                                net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
+                                0x66000000, 0xF000F0);
+                    }
+                    mc.textRenderer.draw(text, -width / 2f, 0, 0xFFFFFFFF, true,
+                            matrices.peek().getPositionMatrix(), context.consumers(),
+                            net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
+                            0x66000000, 0xF000F0);
+                    matrices.pop();
+                }
+            }
+        });
+
         // AutoDripstone: cala klapa pod celownikiem na zielono
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
             var mc = MinecraftClient.getInstance();
@@ -217,6 +280,9 @@ public final class ProxyClient implements ClientModInitializer {
             for (int i = 0; i < keys.length; i++)
                 while (keys[i].wasPressed()) toggle(i);
             if (client.player != null && client.world != null) {
+                // Aura: wybiera najbliższego widocznego gracza (lub gracza pod celownikiem),
+                // obraca widok i atakuje zgodnie z cooldownem Minecrafta.
+                if (on[15] && !safeMode && client.currentScreen == null) tickAura(client);
                 // Air Stuck: bind K przełącza zatrzymywanie postaci w powietrzu.
                 if (on[8] && !client.player.isOnGround()) client.player.setVelocity(0, 0, 0);
                 if (pendingSoupRestore >= 0) { client.player.getInventory().selectedSlot = pendingSoupRestore; pendingSoupRestore = -1; }
@@ -283,6 +349,39 @@ public final class ProxyClient implements ClientModInitializer {
             if (System.currentTimeMillis() < tpaUntil && System.currentTimeMillis() > combatUntil) drawTpa(ctx, mc);
             if (System.currentTimeMillis() < toastUntil) drawToast(ctx, mc);
         });
+    }
+
+    private static void tickAura(MinecraftClient mc) {
+        if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
+        PlayerEntity self = mc.player;
+        PlayerEntity target = null;
+        if (!auraNearest && mc.targetedEntity instanceof PlayerEntity aimed) {
+            target = aimed;
+        } else {
+            double effectiveRange = Math.min(auraRange, 3.0);
+            double best = effectiveRange * effectiveRange;
+            for (PlayerEntity candidate : mc.world.getPlayers()) {
+                if (candidate == self || !candidate.isAlive() || candidate.isSpectator()
+                        || FRIENDS.contains(candidate.getName().getString()) || self.isTeammate(candidate)
+                        || !self.canSee(candidate)) continue;
+                double d = self.squaredDistanceTo(candidate);
+                if (d <= best) { best = d; target = candidate; }
+            }
+        }
+        double effectiveRange = Math.min(auraRange, 3.0);
+        if (target == null || target == self || !target.isAlive() || target.isSpectator()
+                || FRIENDS.contains(target.getName().getString()) || self.isTeammate(target)
+                || !self.canSee(target) || self.squaredDistanceTo(target) > effectiveRange * effectiveRange) return;
+        var delta = target.getEyePos().subtract(self.getEyePos());
+        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
+        self.setYaw(yaw);
+        self.setPitch(pitch);
+        if (self.getAttackCooldownProgress(0.0f) >= 0.9f) {
+            mc.interactionManager.attackEntity(self, target);
+            self.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+        }
     }
 
     private static KeyBinding bind(String id, int code) {

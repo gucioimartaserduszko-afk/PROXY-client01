@@ -17,7 +17,7 @@ public final class ProxyScreen extends Screen {
     private static final String[] DESC = {"Zbroja i liczba totemow", "Licznik klatek na sekunde",
             "Twoja pozycja XYZ", "Ladowanie ataku w %", "Miecz gracza w celowniku", "Alarm prosby o teleport",
             "LPM: dripstone pod klape", "Wiadomosc cykliczna z limitem", "Zatrzymanie w powietrzu", "Zapis i powrot ukladu eq",
-            "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Ramka i informacje o graczu", "Modul walki (ustawienia)"};
+            "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Kwadratowa ramka i Name Tags", "Automatyczne uderzanie widocznego gracza"};
     private static final int W = 520, H = 320, R = 36, X = 130, CW = 378, GREEN = 0xFF4ADE80;
     // ESP i Aura są przypięte na początku, aby były widoczne od razu po otwarciu listy modów.
     private static final int[] MOD_DISPLAY_ORDER = {14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
@@ -275,18 +275,18 @@ public final class ProxyScreen extends Screen {
                 if (selected == 11) text(c, "Pokazuje zdrowie gracza wskazywanego celownikiem.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 13) text(c, "Wylacza pozostale moduly klienta. Nie usuwa plikow.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 14) {
-                    button(c, X + 12, 172, 174, "Nick: " + (ProxyClient.espNick ? "ON" : "OFF"), ProxyClient.espNick);
+                    button(c, X + 12, 172, 174, "Name Tags: " + (ProxyClient.espNick ? "ON" : "OFF"), ProxyClient.espNick);
                     button(c, X + 192, 172, 174, "Set: " + (ProxyClient.espArmor ? "ON" : "OFF"), ProxyClient.espArmor);
                     button(c, X + 12, 196, 174, "Ping: " + (ProxyClient.espPing ? "ON" : "OFF"), ProxyClient.espPing);
                     button(c, X + 192, 196, 174, "Ramka: " + (ProxyClient.espBox ? "ON" : "OFF"), ProxyClient.espBox);
-                    button(c, X + 12, 220, CW - 24, "Styl ramki: " + (ProxyClient.espRotate ? "Obracany" : "Kwadrat"), ProxyClient.espRotate);
+                    text(c, "Ramka jest kwadratowa; Name Tags są nad graczem.", X + 12, 220, 0xFFAAAAAA);
                     text(c, "Ustawienia ESP zapisują się automatycznie.", X + 12, 242, 0xFFAAAAAA);
                 }
                 if (selected == 15) {
                     button(c, X + 12, 172, 174, "Cel: " + (ProxyClient.auraNearest ? "Najbliższy" : "Na celowniku"), ProxyClient.auraNearest);
                     button(c, X + 192, 172, 174, "Zasięg: " + ProxyClient.auraRange, false);
-                    text(c, "Opcje celu i zasięgu Aury.", X + 12, 198, 0xFFAAAAAA);
-                    text(c, "Moduł nie wykonuje automatycznych ataków.", X + 12, 216, 0xFFAAAAAA);
+                    text(c, "Aura atakuje widocznego gracza w zasięgu.", X + 12, 198, 0xFFAAAAAA);
+                    text(c, "Pomija znajomych i graczy z twojej druzyny.", X + 12, 216, 0xFFAAAAAA);
                 }
             }
         } else if (tab == 1) {
@@ -574,7 +574,6 @@ public final class ProxyScreen extends Screen {
                 else if (in(mx, my, X + 192, 172, 174, 17)) ProxyClient.espArmor = !ProxyClient.espArmor;
                 else if (in(mx, my, X + 12, 196, 174, 17)) ProxyClient.espPing = !ProxyClient.espPing;
                 else if (in(mx, my, X + 192, 196, 174, 17)) ProxyClient.espBox = !ProxyClient.espBox;
-                else if (in(mx, my, X + 12, 220, CW - 24, 17)) ProxyClient.espRotate = !ProxyClient.espRotate;
                 else return true;
                 ProxyClient.save(); return true;
             }
