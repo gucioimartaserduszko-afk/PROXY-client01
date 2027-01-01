@@ -17,7 +17,7 @@ public final class ProxyScreen extends Screen {
     private static final String[] DESC = {"Zbroja i liczba totemow", "Licznik klatek na sekunde",
             "Twoja pozycja XYZ", "Ladowanie ataku w %", "Miecz gracza w celowniku", "Alarm prosby o teleport",
             "LPM: dripstone pod klape", "Wiadomosc cykliczna z limitem", "Zatrzymanie w powietrzu", "Zapis i powrot ukladu eq",
-            "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "ESP graczy przez sciany", "Automatyczny atak najblizszego gracza"};
+            "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Ramka i informacje o graczu", "Modul walki (ustawienia)"};
     private static final int W = 520, H = 320, R = 36, X = 130, CW = 378, GREEN = 0xFF4ADE80;
     private static final String[] PARTS = {"Nick", "Set", "Miecz", "%"};
     private static final String[] THEMES = {"Ciemny", "Polnoc", "Grafit", "Fiolet", "Las", "Bordo"};
@@ -198,7 +198,7 @@ public final class ProxyScreen extends Screen {
         }
         text(c, "MODY", 10, 106, 0xFF66666E);
         for (int i = 0; i < ProxyClient.MODS.length; i++) {
-            int y = 117 + i * 14;
+            int y = 117 + i * 11;
             boolean sel = tab == 0 && selected == i;
             if (ProxyClient.on[i]) count++;
             if (sel) round(c, 6, y, 108, 13, shade(24));
@@ -272,13 +272,19 @@ public final class ProxyScreen extends Screen {
                 if (selected == 11) text(c, "Pokazuje zdrowie gracza wskazywanego celownikiem.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 13) text(c, "Wylacza pozostale moduly klienta. Nie usuwa plikow.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 14) {
-                    button(c, X + 12, 172, 174, "Ramka ESP: " + (ProxyClient.espBox ? "ON" : "OFF"), ProxyClient.espBox);
-                    button(c, X + 192, 172, 174, "Nick: " + (ProxyClient.espNick ? "ON" : "OFF"), ProxyClient.espNick);
-                    button(c, X + 12, 196, 174, "Set: " + (ProxyClient.espArmor ? "ON" : "OFF"), ProxyClient.espArmor);
-                    button(c, X + 192, 196, 174, "Ping: " + (ProxyClient.espPing ? "ON" : "OFF"), ProxyClient.espPing);
-                    text(c, "Fioletowa ramka; dane celu pod celownikiem.", X + 12, 222, 0xFFAAAAAA);
+                    button(c, X + 12, 172, 174, "Nick: " + (ProxyClient.espNick ? "ON" : "OFF"), ProxyClient.espNick);
+                    button(c, X + 192, 172, 174, "Set: " + (ProxyClient.espArmor ? "ON" : "OFF"), ProxyClient.espArmor);
+                    button(c, X + 12, 196, 174, "Ping: " + (ProxyClient.espPing ? "ON" : "OFF"), ProxyClient.espPing);
+                    button(c, X + 192, 196, 174, "Ramka: " + (ProxyClient.espBox ? "ON" : "OFF"), ProxyClient.espBox);
+                    button(c, X + 12, 220, CW - 24, "Styl ramki: " + (ProxyClient.espRotate ? "Obracany" : "Kwadrat"), ProxyClient.espRotate);
+                    text(c, "Ustawienia ESP zapisują się automatycznie.", X + 12, 242, 0xFFAAAAAA);
                 }
-                if (selected == 15) text(c, "Najblizszy gracz do 4 blokow; pomija znajomych.", X + 12, 178, 0xFFAAAAAA);
+                if (selected == 15) {
+                    button(c, X + 12, 172, 174, "Cel: " + (ProxyClient.auraNearest ? "Najbliższy" : "Na celowniku"), ProxyClient.auraNearest);
+                    button(c, X + 192, 172, 174, "Zasięg: " + ProxyClient.auraRange, false);
+                    text(c, "Opcje celu i zasięgu Aury.", X + 12, 198, 0xFFAAAAAA);
+                    text(c, "Moduł nie wykonuje automatycznych ataków.", X + 12, 216, 0xFFAAAAAA);
+                }
             }
         } else if (tab == 1) {
             card(c, X, 44, 240, 20, shade(10), shade(26));
@@ -520,7 +526,7 @@ public final class ProxyScreen extends Screen {
         for (int i = 0; i < 3; i++)
             if (in(mx, my, 6, 51 + i * 17, 108, 15)) { open(i); return true; }
         for (int i = 0; i < ProxyClient.MODS.length; i++)
-            if (in(mx, my, 6, 117 + i * 14, 108, 13)) { open(0); selected = i; return true; }
+            if (in(mx, my, 6, 117 + i * 11, 108, 13)) { open(0); selected = i; return true; }
         if (tab == 0 && selected == 9) { clickKostka(mx, my); return true; }
         if (tab == 0 && selected == 12) { clickScan(mx, my); return true; }
         if (tab == 0 && selected < 0) {
@@ -554,11 +560,18 @@ public final class ProxyScreen extends Screen {
             }
             if (selected == 10 && in(mx, my, X + 12, 172, CW - 24, 17)) { ProxyClient.soupThreshold = ProxyClient.soupThreshold >= 10 ? 2 : ProxyClient.soupThreshold + 1; ProxyClient.save(); return true; }
             if (selected == 12 && in(mx, my, X + 12, 172, CW - 24, 17)) { ProxyClient.scanAuto = !ProxyClient.scanAuto; ProxyClient.save(); return true; }
+            if (selected == 15) {
+                if (in(mx, my, X + 12, 172, 174, 17)) ProxyClient.auraNearest = !ProxyClient.auraNearest;
+                else if (in(mx, my, X + 192, 172, 174, 17)) ProxyClient.auraRange = ProxyClient.auraRange >= 6 ? 2 : ProxyClient.auraRange + 1;
+                else return true;
+                ProxyClient.save(); return true;
+            }
             if (selected == 14) {
-                if (in(mx, my, X + 12, 172, 174, 17)) ProxyClient.espBox = !ProxyClient.espBox;
-                else if (in(mx, my, X + 192, 172, 174, 17)) ProxyClient.espNick = !ProxyClient.espNick;
-                else if (in(mx, my, X + 12, 196, 174, 17)) ProxyClient.espArmor = !ProxyClient.espArmor;
-                else if (in(mx, my, X + 192, 196, 174, 17)) ProxyClient.espPing = !ProxyClient.espPing;
+                if (in(mx, my, X + 12, 172, 174, 17)) ProxyClient.espNick = !ProxyClient.espNick;
+                else if (in(mx, my, X + 192, 172, 174, 17)) ProxyClient.espArmor = !ProxyClient.espArmor;
+                else if (in(mx, my, X + 12, 196, 174, 17)) ProxyClient.espPing = !ProxyClient.espPing;
+                else if (in(mx, my, X + 192, 196, 174, 17)) ProxyClient.espBox = !ProxyClient.espBox;
+                else if (in(mx, my, X + 12, 220, CW - 24, 17)) ProxyClient.espRotate = !ProxyClient.espRotate;
                 else return true;
                 ProxyClient.save(); return true;
             }

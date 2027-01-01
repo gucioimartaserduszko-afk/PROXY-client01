@@ -28,6 +28,8 @@ public final class ProxyClient implements ClientModInitializer {
     public static String chatMessage = "Hej, jestem tu nowy";
     public static int chatInterval = 5, soupThreshold = 5;
     public static boolean scanAuto = false;
+    public static boolean espNick = true, espArmor = true, espPing = true, espBox = true, espRotate = false, auraNearest = true;
+    public static int auraRange = 4;
     private static long nextChatAt = 0;
     private static boolean wasAirborne = false;
     private static int pendingSoupRestore = -1;
@@ -36,8 +38,6 @@ public final class ProxyClient implements ClientModInitializer {
     public static final boolean[] show = {true, true, true, true};
     public static boolean hotbar = false;
     public static int radius = 2, dim = 6;
-    public static boolean espBox = true, espNick = true, espArmor = true, espPing = true;
-    private static int auraTicks = 0;
 
     // wariant czcionki dopasowany 1:1 do pikseli ekranu, dzieki temu nie ma "schodkow"
     public static net.minecraft.util.Identifier fontId(float mul) {
@@ -172,20 +172,6 @@ public final class ProxyClient implements ClientModInitializer {
                     box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0f, 1f, 0f, 0.45f);
         });
 
-        // ESP: podswietlenie graczy przez sciany (bez znacznikow kierunkowych).
-        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
-            var mc = MinecraftClient.getInstance();
-            if (!on[14] || safeMode || mc.world == null || mc.player == null || context.consumers() == null || !espBox) return;
-            var cam = context.camera().getPos();
-            for (PlayerEntity target : mc.world.getPlayers()) {
-                if (target == mc.player || FRIENDS.contains(target.getName().getString())) continue;
-                var b = target.getBoundingBox().expand(0.06).offset(-cam.x, -cam.y, -cam.z);
-                net.minecraft.client.render.VertexRendering.drawFilledBox(context.matrixStack(),
-                        context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox()),
-                        b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, 0.55f, 0.22f, 0.95f, 0.22f);
-            }
-        });
-
         // PPM na klapie: klikanie przejmuje AutoDripstone
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!world.isClient || !on[6] || dripClick || dripSlot(player) < 0
@@ -231,19 +217,6 @@ public final class ProxyClient implements ClientModInitializer {
             for (int i = 0; i < keys.length; i++)
                 while (keys[i].wasPressed()) toggle(i);
             if (client.player != null && client.world != null) {
-                // Aura: najblizszy gracz w zasiegu, z pomijaniem listy znajomych.
-                if (on[15] && !safeMode && client.currentScreen == null && client.interactionManager != null
-                        && ++auraTicks >= 10 && client.player.getAttackCooldownProgress(0) >= 1.0f) {
-                    auraTicks = 0;
-                    PlayerEntity target = client.world.getPlayers().stream()
-                            .filter(p -> p != client.player && p.isAlive() && !FRIENDS.contains(p.getName().getString()))
-                            .filter(p -> client.player.squaredDistanceTo(p) <= 16.0)
-                            .min(java.util.Comparator.comparingDouble(p -> client.player.squaredDistanceTo(p))).orElse(null);
-                    if (target != null) {
-                        client.interactionManager.attackEntity(client.player, target);
-                        client.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
-                    }
-                }
                 // Air Stuck: bind K przełącza zatrzymywanie postaci w powietrzu.
                 if (on[8] && !client.player.isOnGround()) client.player.setVelocity(0, 0, 0);
                 if (pendingSoupRestore >= 0) { client.player.getInventory().selectedSlot = pendingSoupRestore; pendingSoupRestore = -1; }
@@ -301,7 +274,6 @@ public final class ProxyClient implements ClientModInitializer {
                         + " " + mc.player.getBlockZ());
                 if (on[3]) line(ctx, mc, 3, "Cooldown " + (int) (mc.player.getAttackCooldownProgress(0) * 100) + "%");
                 if (on[4] && mc.targetedEntity instanceof PlayerEntity target) drawTarget(ctx, mc, target);
-                if (on[14] && mc.targetedEntity instanceof PlayerEntity target) drawEspInfo(ctx, mc, target);
                 if (on[11] && mc.targetedEntity instanceof PlayerEntity target) {
                     String hp = String.format(java.util.Locale.ROOT, "%.1f ❤", target.getHealth() / 2f);
                     int x = (mc.getWindow().getScaledWidth() - widthOf(mc, hp)) / 2;
@@ -311,25 +283,6 @@ public final class ProxyClient implements ClientModInitializer {
             if (System.currentTimeMillis() < tpaUntil && System.currentTimeMillis() > combatUntil) drawTpa(ctx, mc);
             if (System.currentTimeMillis() < toastUntil) drawToast(ctx, mc);
         });
-    }
-
-    private static void drawEspInfo(DrawContext ctx, MinecraftClient mc, PlayerEntity target) {
-        int x = (mc.getWindow().getScaledWidth() - 190) / 2;
-        int y = mc.getWindow().getScaledHeight() / 2 + 28;
-        int row = 0;
-        if (espNick) { smooth(ctx, mc, target.getName().getString(), x, y + row++ * 11, 0xFFE6D5FF); }
-        if (espArmor) {
-            StringBuilder gear = new StringBuilder("Set: ");
-            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-                ItemStack stack = target.getEquippedStack(slot);
-                gear.append(stack.isEmpty() ? "-" : stack.getName().getString()).append("  ");
-            }
-            smooth(ctx, mc, gear.toString(), x, y + row++ * 11, 0xFFFFFFFF);
-        }
-        if (espPing && mc.getNetworkHandler() != null) {
-            var entry = mc.getNetworkHandler().getPlayerListEntry(target.getUuid());
-            if (entry != null) smooth(ctx, mc, "Ping: " + entry.getLatency() + " ms", x, y + row * 11, 0xFF9FE7FF);
-        }
     }
 
     private static KeyBinding bind(String id, int code) {
@@ -549,10 +502,6 @@ public final class ProxyClient implements ClientModInitializer {
             offY = Float.parseFloat(p.getProperty("offY", "0"));
             for (int i = 0; i < MODS.length; i++) on[i] = Boolean.parseBoolean(p.getProperty(IDS[i]));
             radius = Integer.parseInt(p.getProperty("corners", "2"));
-            espBox = Boolean.parseBoolean(p.getProperty("espBox", "true"));
-            espNick = Boolean.parseBoolean(p.getProperty("espNick", "true"));
-            espArmor = Boolean.parseBoolean(p.getProperty("espArmor", "true"));
-            espPing = Boolean.parseBoolean(p.getProperty("espPing", "true"));
             hotbar = Boolean.parseBoolean(p.getProperty("hotbar"));
             for (int i = 0; i < 4; i++) show[i] = Boolean.parseBoolean(p.getProperty("show" + i, "true"));
             for (int i = 0; i < 6; i++) {
@@ -573,6 +522,13 @@ public final class ProxyClient implements ClientModInitializer {
             chatInterval = Math.max(5, Integer.parseInt(p.getProperty("chatInterval", "5")));
             soupThreshold = Math.max(1, Math.min(20, Integer.parseInt(p.getProperty("soupThreshold", "5"))));
             scanAuto = Boolean.parseBoolean(p.getProperty("scanAuto", "false"));
+            espNick = Boolean.parseBoolean(p.getProperty("espNick", "true"));
+            espArmor = Boolean.parseBoolean(p.getProperty("espArmor", "true"));
+            espPing = Boolean.parseBoolean(p.getProperty("espPing", "true"));
+            espBox = Boolean.parseBoolean(p.getProperty("espBox", "true"));
+            espRotate = Boolean.parseBoolean(p.getProperty("espRotate", "false"));
+            auraNearest = Boolean.parseBoolean(p.getProperty("auraNearest", "true"));
+            auraRange = Math.max(2, Math.min(6, Integer.parseInt(p.getProperty("auraRange", "4"))));
             see = Integer.parseInt(p.getProperty("see", "0"));
             for (int i = 0; i < 4; i++) vm[i] = Float.parseFloat(p.getProperty("vm" + i, "" + vm[i]));
             for (int i = 0; i < 7; i++) fake[i] = p.getProperty("fake" + i, "");
@@ -596,10 +552,6 @@ public final class ProxyClient implements ClientModInitializer {
         p.setProperty("offY", "" + offY);
         for (int i = 0; i < MODS.length; i++) p.setProperty(IDS[i], "" + on[i]);
         p.setProperty("corners", "" + radius);
-        p.setProperty("espBox", "" + espBox);
-        p.setProperty("espNick", "" + espNick);
-        p.setProperty("espArmor", "" + espArmor);
-        p.setProperty("espPing", "" + espPing);
         p.setProperty("hotbar", "" + hotbar);
         for (int i = 0; i < 4; i++) p.setProperty("show" + i, "" + show[i]);
         for (int i = 0; i < 6; i++) {
@@ -620,6 +572,13 @@ public final class ProxyClient implements ClientModInitializer {
         p.setProperty("chatInterval", "" + chatInterval);
         p.setProperty("soupThreshold", "" + soupThreshold);
         p.setProperty("scanAuto", "" + scanAuto);
+        p.setProperty("espNick", "" + espNick);
+        p.setProperty("espArmor", "" + espArmor);
+        p.setProperty("espPing", "" + espPing);
+        p.setProperty("espBox", "" + espBox);
+        p.setProperty("espRotate", "" + espRotate);
+        p.setProperty("auraNearest", "" + auraNearest);
+        p.setProperty("auraRange", "" + auraRange);
         p.setProperty("see", "" + see);
         for (int i = 0; i < 4; i++) p.setProperty("vm" + i, "" + vm[i]);
         for (int i = 0; i < 7; i++) p.setProperty("fake" + i, fake[i]);
