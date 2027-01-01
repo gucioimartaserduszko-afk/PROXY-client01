@@ -1,0 +1,2 @@
+{"required": true, "package": "dev.proxyclient.mixin", "compatibilityLevel": "JAVA_21",
+ "client": ["HeldItemMixin", "DrawContextMixin"], "injectors": {"defaultRequire": 1}}
