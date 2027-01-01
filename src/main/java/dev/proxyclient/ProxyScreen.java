@@ -173,8 +173,9 @@ public final class ProxyScreen extends Screen {
     }
 
     private int gridColumns() {
-        // Trzy kolumny jak w AvoidClient; przy bardzo małym GUI wracamy do dwóch.
-        return ProxyClient.scale < 0.78f ? 2 : 3;
+        // Układ reaguje na rozmiar panelu: mały = 2 kolumny, normalny/duży = 3.
+        // Zachowujemy czytelną szerokość kart zamiast ściskać je do 4 kolumn.
+        return ProxyClient.scale < 0.92f ? 2 : 3;
     }
 
     private int pageSize() { return gridColumns() * 2; }
@@ -214,10 +215,10 @@ public final class ProxyScreen extends Screen {
         text(c, "MODY", 10, 120, 0xFF66666E);
         for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++) {
             int i = MOD_DISPLAY_ORDER[row];
-            int y = 130 + row * 10;
+            int y = 130 + row * 12;
             boolean sel = tab == 0 && selected == i;
             if (ProxyClient.on[i]) count++;
-            if (sel) round(c, 6, y, 108, 13, shade(24));
+            if (sel) round(c, 6, y, 108, 12, shade(24));
             icon(c, Math.min(8, i == 6 ? 3 : i), 11, y + 1, sel ? accent : 0xFFA5A5AD);
             text(c, ProxyClient.MODS[i], 27, y + 3, sel ? 0xFFFFFFFF : 0xFFA5A5AD);
             round(c, 107, y + 4, 5, 5, ProxyClient.on[i] ? GREEN : 0xFF55555E);
@@ -227,14 +228,25 @@ public final class ProxyScreen extends Screen {
         c.fill(X - 9, 32, W - 1, 33, shade(23));
         if (ProxyClient.footer) round(c, X, H - 15, 5, 5, GREEN);
         if (ProxyClient.footer) text(c, "Klient aktywny  -  włączone: " + count + "/" + ProxyClient.MODS.length + (ProxyClient.safeMode ? "  •  SAFE MODE" : ""), X + 10, H - 16, 0xFF85858D);
-        // Subtelne uchwyty zmiany rozmiaru na krawędziach i narożnikach.
-        int grip = 0xFF55555F;
+        // Widoczne uchwyty-resizery: narożniki oraz środek każdej krawędzi.
+        // Przeciąganie dowolnego z nich zmienia skalę całego panelu proporcjonalnie.
+        int grip = 0xFF777782;
+        int softGrip = 0xFF4A4A55;
         for (int k = 0; k < 3; k++) {
-            c.fill(W - 5 - k * 3, H - 5, W - 4 - k * 3, H - 4, grip);
-            c.fill(2 + k * 3, H - 5, 3 + k * 3, H - 4, grip);
-            c.fill(W - 5 - k * 3, 2, W - 4 - k * 3, 3, grip);
-            c.fill(2 + k * 3, 2, 3 + k * 3, 3, grip);
+            c.fill(W - 12 - k * 3, H - 12, W - 11 - k * 3, H - 4, grip);
+            c.fill(W - 12, H - 12 - k * 3, W - 4, H - 11 - k * 3, grip);
+            c.fill(4 + k * 3, H - 12, 5 + k * 3, H - 4, grip);
+            c.fill(4, H - 12 - k * 3, 12, H - 11 - k * 3, grip);
+            c.fill(W - 12 - k * 3, 4, W - 11 - k * 3, 12, grip);
+            c.fill(W - 12, 4 + k * 3, W - 4, 5 + k * 3, grip);
+            c.fill(4 + k * 3, 4, 5 + k * 3, 12, grip);
+            c.fill(4, 4 + k * 3, 12, 5 + k * 3, grip);
         }
+        // Strzałki na krawędziach pokazują kierunek przeciągania.
+        text(c, "↔", W / 2 - 5, 1, softGrip);
+        text(c, "↔", W / 2 - 5, H - 10, softGrip);
+        text(c, "↕", 1, H / 2 - 4, softGrip);
+        text(c, "↕", W - 10, H / 2 - 4, softGrip);
 
         if (tab == 0) {
             if (selected < 0) {
@@ -276,13 +288,13 @@ public final class ProxyScreen extends Screen {
                 drawScan(c);
             } else {
                 button(c, X, 40, 70, "< Wroc", false);
-                card(c, X, 66, CW, 180, shade(10), shade(26));
-                icon(c, Math.min(8, selected == 6 ? 3 : selected), X + 12, 78, accent);
-                text(c, ProxyClient.MODS[selected], X + 30, 80, 0xFFFFFFFF);
-                button(c, X + 12, 100, CW - 24, binding ? "Nacisnij klawisz... (ESC = brak)"
-                        : "Klawisz przelaczania: " + keyName(selected), false);
-                button(c, X + 12, 124, CW - 24, ProxyClient.on[selected] ? "Wylacz mod" : "Wlacz mod", ProxyClient.on[selected]);
-                button(c, X + 12, 148, CW - 24, "Edytuj HUD (przesun elementy)", false);
+                card(c, X, 66, CW, 190, shade(10), shade(26));
+                icon(c, Math.min(8, selected == 6 ? 3 : selected), X + 14, 78, accent);
+                text(c, ProxyClient.MODS[selected], X + 32, 80, 0xFFFFFFFF);
+                text(c, "USTAWIENIA MODUŁU", X + 12, 101, 0xFF777780);
+                button(c, X + 12, 112, 150, binding ? "Naciśnij klawisz..." : "Bind: " + keyName(selected), false);
+                button(c, X + 170, 112, 150, ProxyClient.on[selected] ? "Wyłącz moduł" : "Włącz moduł", ProxyClient.on[selected]);
+                button(c, X + 328, 112, 160, "Edytuj HUD", false);
                 if (selected == 5) {
                     button(c, X + 12, 172, 174, "Dzwiek: " + ProxyClient.SOUNDS[ProxyClient.sound], false);
                     button(c, X + 192, 172, 174, "Glosnosc: " + ProxyClient.volume + "%", false);
@@ -304,19 +316,26 @@ public final class ProxyScreen extends Screen {
                 if (selected == 11) text(c, "Pokazuje zdrowie gracza wskazywanego celownikiem.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 13) text(c, "Wylacza pozostale moduly klienta. Nie usuwa plikow.", X + 12, 178, 0xFFAAAAAA);
                 if (selected == 14) {
-                    button(c, X + 12, 172, 174, "Name Tags: " + (ProxyClient.espNick ? "ON" : "OFF"), ProxyClient.espNick);
-                    button(c, X + 192, 172, 174, "Set: " + (ProxyClient.espArmor ? "ON" : "OFF"), ProxyClient.espArmor);
-                    button(c, X + 12, 196, 174, "Ping: " + (ProxyClient.espPing ? "ON" : "OFF"), ProxyClient.espPing);
-                    button(c, X + 192, 196, 174, "Ramka: " + (ProxyClient.espBox ? "ON" : "OFF"), ProxyClient.espBox);
-                    text(c, "Ramka jest kwadratowa; Name Tags są nad graczem.", X + 12, 220, 0xFFAAAAAA);
-                    text(c, "Ustawienia ESP zapisują się automatycznie.", X + 12, 242, 0xFFAAAAAA);
+                    int tw = 230;
+                    optionTile(c, X + 12, 144, tw, "Name Tags", "Nick nad graczem", ProxyClient.espNick);
+                    optionTile(c, X + 254, 144, tw, "Zbroja i set", "Wyświetl ekwipunek", ProxyClient.espArmor);
+                    optionTile(c, X + 12, 194, tw, "Ping", "Opóźnienie gracza", ProxyClient.espPing);
+                    optionTile(c, X + 254, 194, tw, "Ramka ESP", "Kwadratowy obrys celu", ProxyClient.espBox);
                 }
-                if (selected == 16) text(c, "WASD: ruch, Spacja: gora, Shift: dol, Sprint: szybciej. F6 wlacza/wylacza.", X + 12, 178, 0xFFAAAAAA);
+                if (selected == 16) {
+                    optionTile(c, X + 12, 150, 230, "Freecam", "WASD · Spacja góra · Shift dół", ProxyClient.on[16]);
+                    card(c, X + 254, 150, 230, 42, shade(13), shade(31));
+                    text(c, "Prędkość kamery", X + 264, 158, 0xFFF0F0F4);
+                    text(c, "Sprint przyspiesza ruch", X + 264, 174, 0xFF85858D);
+                    text(c, "F6 przełącza moduł. Postać pozostaje w miejscu.", X + 12, 208, 0xFF9999A2);
+                }
                 if (selected == 15) {
-                    button(c, X + 12, 172, 174, "Cel: " + (ProxyClient.auraNearest ? "Najbliższy" : "Na celowniku"), ProxyClient.auraNearest);
-                    button(c, X + 192, 172, 174, "Zasięg: " + ProxyClient.auraRange, false);
-                    text(c, "Aura atakuje widocznego gracza w zasięgu.", X + 12, 198, 0xFFAAAAAA);
-                    text(c, "Pomija znajomych i graczy z twojej druzyny.", X + 12, 216, 0xFFAAAAAA);
+                    optionTile(c, X + 12, 150, 230, "Tryb celu", ProxyClient.auraNearest ? "Najbliższy widoczny gracz" : "Gracz pod celownikiem", ProxyClient.auraNearest);
+                    card(c, X + 254, 150, 230, 42, shade(13), shade(31));
+                    text(c, "Zasięg ataku", X + 264, 158, 0xFFF0F0F4);
+                    text(c, ProxyClient.auraRange + " bloków  ·  kliknij, aby zmienić", X + 264, 174, 0xFF85858D);
+                    text(c, "Aura działa tylko na widoczny cel w ustawionym zasięgu.", X + 12, 208, 0xFF9999A2);
+                    text(c, "Znajomi są pomijani.", X + 12, 226, 0xFF777780);
                 }
             }
         } else if (tab == 1) {
@@ -324,12 +343,18 @@ public final class ProxyScreen extends Screen {
             if (nameField.getText().isEmpty()) text(c, "Nazwa gracza...", X + 12, 51, 0xFF66666E);
             button(c, X + 248, 45, 64, "Dodaj", true);
             int y = 72;
-            for (String name : ProxyClient.FRIENDS.all()) {
+            var friends = ProxyClient.FRIENDS.all();
+            if (friends.isEmpty()) {
+                card(c, X, 82, CW, 76, shade(8), shade(22));
+                text(c, "Twoja lista znajomych jest pusta", X + 14, 102, 0xFFE8EAED);
+                text(c, "Wpisz nick powyżej i kliknij Dodaj.", X + 14, 121, 0xFF85858D);
+            }
+            for (String name : friends) {
                 if (y > H - 40) break;
-                round(c, X, y, CW, 18, shade(10));
-                text(c, name, X + 10, y + 5, 0xFFE8EAED);
-                text(c, "x", X + CW - 14, y + 5, 0xFFFF5566);
-                y += 21;
+                round(c, X, y, CW, 20, shade(10));
+                text(c, name, X + 10, y + 6, 0xFFE8EAED);
+                text(c, "x", X + CW - 14, y + 6, 0xFFFF5566);
+                y += 24;
             }
         } else if (sub == 2) {
             var o = client.options;
@@ -408,6 +433,13 @@ public final class ProxyScreen extends Screen {
     private void toggleSwitch(DrawContext c, int x, int y, boolean on) {
         round(c, x, y, 30, 14, on ? ProxyClient.accent : shade(41));
         round(c, x + (on ? 18 : 2), y + 2, 10, 10, 0xFFFFFFFF);
+    }
+
+    private void optionTile(DrawContext c, int x, int y, int w, String title, String hint, boolean enabled) {
+        card(c, x, y, w, 42, shade(13), shade(31));
+        text(c, title, x + 10, y + 8, 0xFFF0F0F4);
+        text(c, hint, x + 10, y + 24, 0xFF85858D);
+        toggleSwitch(c, x + w - 42, y + 14, enabled);
     }
 
     private void drawKostka(DrawContext c) {
@@ -566,7 +598,7 @@ public final class ProxyScreen extends Screen {
             return true;
         }
         if (button == 0) {
-            int edge = 9;
+            int edge = 13;
             boolean leftEdge = mx >= 0 && mx <= edge;
             boolean rightEdge = mx >= W - edge && mx <= W;
             boolean topEdge = my >= 0 && my <= edge;
@@ -586,7 +618,7 @@ public final class ProxyScreen extends Screen {
             if (in(mx, my, 6, 51 + i * 17, 108, 15)) { open(i); return true; }
         if (in(mx, my, 6, 103, 108, 13)) { open(0); selected = 12; return true; }
         for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++)
-            if (in(mx, my, 6, 130 + row * 10, 108, 11)) { open(0); selected = MOD_DISPLAY_ORDER[row]; return true; }
+            if (in(mx, my, 6, 130 + row * 12, 108, 12)) { open(0); selected = MOD_DISPLAY_ORDER[row]; return true; }
         if (tab == 0 && selected == 9) { clickKostka(mx, my); return true; }
         if (tab == 0 && selected == 12) { clickScan(mx, my); return true; }
         if (tab == 0 && selected < 0) {
@@ -606,9 +638,9 @@ public final class ProxyScreen extends Screen {
             }
         } else if (tab == 0) {
             if (in(mx, my, X, 40, 70, 17)) { selected = -1; binding = false; return true; }
-            if (in(mx, my, X + 12, 100, CW - 24, 17)) { binding = true; bindWhat = 0; return true; }
-            if (in(mx, my, X + 12, 124, CW - 24, 17)) { ProxyClient.toggle(selected); return true; }
-            if (in(mx, my, X + 12, 148, CW - 24, 17)) { client.setScreen(new HudScreen()); return true; }
+            if (in(mx, my, X + 12, 112, 150, 17)) { binding = true; bindWhat = 0; return true; }
+            if (in(mx, my, X + 170, 112, 150, 17)) { ProxyClient.toggle(selected); return true; }
+            if (in(mx, my, X + 328, 112, 160, 17)) { client.setScreen(new HudScreen()); return true; }
             if (selected == 5) {
                 if (in(mx, my, X + 12, 172, 174, 17)) { ProxyClient.sound = (ProxyClient.sound + 1) % 3; ProxyClient.ring(); return true; }
                 if (in(mx, my, X + 192, 172, 174, 17)) { ProxyClient.volume = ProxyClient.volume % 100 + 25; ProxyClient.ring(); return true; }
@@ -625,16 +657,16 @@ public final class ProxyScreen extends Screen {
             if (selected == 10 && in(mx, my, X + 12, 172, CW - 24, 17)) { ProxyClient.soupThreshold = ProxyClient.soupThreshold >= 10 ? 2 : ProxyClient.soupThreshold + 1; ProxyClient.save(); return true; }
             if (selected == 12 && in(mx, my, X + 12, 172, CW - 24, 17)) { ProxyClient.scanAuto = !ProxyClient.scanAuto; ProxyClient.save(); return true; }
             if (selected == 15) {
-                if (in(mx, my, X + 12, 172, 174, 17)) ProxyClient.auraNearest = !ProxyClient.auraNearest;
-                else if (in(mx, my, X + 192, 172, 174, 17)) ProxyClient.auraRange = ProxyClient.auraRange >= 6 ? 2 : ProxyClient.auraRange + 1;
+                if (in(mx, my, X + 12, 150, 230, 42)) ProxyClient.auraNearest = !ProxyClient.auraNearest;
+                else if (in(mx, my, X + 254, 150, 230, 42)) ProxyClient.auraRange = ProxyClient.auraRange >= 6 ? 2 : ProxyClient.auraRange + 1;
                 else return true;
                 ProxyClient.save(); return true;
             }
             if (selected == 14) {
-                if (in(mx, my, X + 12, 172, 174, 17)) ProxyClient.espNick = !ProxyClient.espNick;
-                else if (in(mx, my, X + 192, 172, 174, 17)) ProxyClient.espArmor = !ProxyClient.espArmor;
-                else if (in(mx, my, X + 12, 196, 174, 17)) ProxyClient.espPing = !ProxyClient.espPing;
-                else if (in(mx, my, X + 192, 196, 174, 17)) ProxyClient.espBox = !ProxyClient.espBox;
+                if (in(mx, my, X + 12, 144, 230, 42)) ProxyClient.espNick = !ProxyClient.espNick;
+                else if (in(mx, my, X + 254, 144, 230, 42)) ProxyClient.espArmor = !ProxyClient.espArmor;
+                else if (in(mx, my, X + 12, 194, 230, 42)) ProxyClient.espPing = !ProxyClient.espPing;
+                else if (in(mx, my, X + 254, 194, 230, 42)) ProxyClient.espBox = !ProxyClient.espBox;
                 else return true;
                 ProxyClient.save(); return true;
             }
