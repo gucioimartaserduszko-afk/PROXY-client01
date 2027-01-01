@@ -21,13 +21,15 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ProxyClient implements ClientModInitializer {
     public static final FriendStore FRIENDS = new FriendStore();
-    public static final String[] MODS = {"Armor HUD", "FPS", "Koordynaty", "Cooldown ataku", "Procenty miecza", "TPA alarm", "AutoDripstone", "AutoChat", "Air Stuck", "Anti-Kostka", "AutoZupka", "Health", "PROXY Scan", "Fast Disable"};
-    private static final String[] IDS = {"armor_hud", "fps", "coords", "cooldown", "sword", "tpa", "auto_dripstone", "auto_chat", "air_stuck", "anti_kostka_toggle", "auto_soup", "health", "proxy_scan", "fast_disable"};
+    public static final String[] MODS = {"Armor HUD", "FPS", "Koordynaty", "Cooldown ataku", "Procenty miecza", "TPA alarm", "AutoDripstone", "AutoChat", "Air Stuck", "Anti-Kostka", "AutoZupka", "Health", "PROXY Scan", "Fast Disable", "ESP", "Aura"};
+    private static final String[] IDS = {"armor_hud", "fps", "coords", "cooldown", "sword", "tpa", "auto_dripstone", "auto_chat", "air_stuck", "anti_kostka_toggle", "auto_soup", "health", "proxy_scan", "fast_disable", "esp", "aura"};
     public static final boolean[] on = new boolean[MODS.length];
     public static final KeyBinding[] keys = new KeyBinding[MODS.length];
     public static String chatMessage = "Hej, jestem tu nowy";
     public static int chatInterval = 5, soupThreshold = 5;
     public static boolean scanAuto = false;
+    public static boolean espNick = true, espArmor = true, espPing = true, espBox = true, espRotate = false, auraNearest = true;
+    public static int auraRange = 4;
     private static long nextChatAt = 0;
     private static boolean wasAirborne = false;
     private static int pendingSoupRestore = -1;
@@ -137,7 +139,7 @@ public final class ProxyClient implements ClientModInitializer {
         int[] defaultBinds = {GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN,
                 GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN,
                 GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_K, GLFW.GLFW_KEY_UNKNOWN,
-                GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN};
+                GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN};
         for (int i = 0; i < MODS.length; i++)
             keys[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.proxyclient." + IDS[i],
                     InputUtil.Type.KEYSYM, defaultBinds[i], "category.proxyclient"));
@@ -149,7 +151,7 @@ public final class ProxyClient implements ClientModInitializer {
         // przy trzymaniu LPM na klapie od spodu nie niszcz jej, tylko stawiaj dripstone
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) -> {
             if (!world.isClient || !on[6] || !world.getBlockState(pos).isIn(BlockTags.TRAPDOORS)) return ActionResult.PASS;
-            return player.getEyeY() < pos.getY() && dripSlot(player) >= 0 ? ActionResult.FAIL : ActionResult.PASS;
+            return dripSlot(player) >= 0 ? ActionResult.FAIL : ActionResult.PASS;
         });
 
         // AutoDripstone: cala klapa pod celownikiem na zielono
@@ -168,6 +170,13 @@ public final class ProxyClient implements ClientModInitializer {
             net.minecraft.client.render.VertexRendering.drawFilledBox(context.matrixStack(),
                     context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox()),
                     box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0f, 1f, 0f, 0.45f);
+        });
+
+        // PPM na klapie: klikanie przejmuje AutoDripstone
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (!world.isClient || !on[6] || dripClick || dripSlot(player) < 0
+                    || !world.getBlockState(hit.getBlockPos()).isIn(BlockTags.TRAPDOORS)) return ActionResult.PASS;
+            return ActionResult.FAIL;
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -303,35 +312,77 @@ public final class ProxyClient implements ClientModInitializer {
         }
     }
 
+    private static net.minecraft.util.math.BlockPos dripPos = null;
+    private static int dripWait = 0, dripSneak = 0;
+    private static boolean dripClick = false;
+
+    private static void stopDrip(MinecraftClient mc) {
+        sneak(mc, false);
+        if (dripRestore >= 0 && mc.player != null) mc.player.getInventory().selectedSlot = dripRestore;
+        dripRestore = -1;
+        dripPos = null;
+        dripWait = 0;
+        dripSneak = 0;
+    }
+
+    private static void dripUse(MinecraftClient mc, net.minecraft.util.math.Direction side) {
+        double y = dripPos.getY() + (side == net.minecraft.util.math.Direction.DOWN ? 0 : 0.5);
+        var hit = new BlockHitResult(new net.minecraft.util.math.Vec3d(dripPos.getX() + 0.5, y, dripPos.getZ() + 0.5),
+                side, dripPos, false);
+        dripClick = true;
+        var result = mc.interactionManager.interactBlock(mc.player, net.minecraft.util.Hand.MAIN_HAND, hit);
+        dripClick = false;
+        if (result.isAccepted()) mc.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+    }
+
+    // trzymanie PPM (albo LPM) na klapie: postaw dripstone, otworz, zamknij, powtorz
     private static void tickDrip(MinecraftClient mc) {
         var player = mc.player;
-        boolean held = on[6] && player != null && mc.world != null && mc.interactionManager != null
-                && mc.currentScreen == null && mc.options.attackKey.isPressed();
-        if (!held) {
-            sneak(mc, false);
-            if (dripRestore >= 0 && player != null) player.getInventory().selectedSlot = dripRestore;
-            dripRestore = -1;
+        if (!on[6] || player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen != null
+                || !(mc.options.useKey.isPressed() || mc.options.attackKey.isPressed())) {
+            stopDrip(mc);
             return;
         }
-        if (!(mc.crosshairTarget instanceof BlockHitResult hit)) { sneak(mc, false); return; }
-        var pos = hit.getBlockPos();
-        var state = mc.world.getBlockState(pos);
         int slot = dripSlot(player);
-        // tylko od spodu, na zamknietej klapie, gdy pod nia jest wolne miejsce
-        if (slot < 0 || !state.isIn(BlockTags.TRAPDOORS) || state.get(net.minecraft.block.TrapdoorBlock.OPEN)
-                || player.getEyeY() >= pos.getY() || !mc.world.getBlockState(pos.down()).isReplaceable()) {
-            sneak(mc, false);
+        if (slot < 0) { stopDrip(mc); return; }
+        if (dripPos == null) {
+            if (!(mc.crosshairTarget instanceof BlockHitResult hit)
+                    || !mc.world.getBlockState(hit.getBlockPos()).isIn(BlockTags.TRAPDOORS)) return;
+            dripPos = hit.getBlockPos().toImmutable();
+            dripRestore = player.getInventory().selectedSlot;
+        }
+        if (dripWait > 0) { dripWait--; return; }
+        var state = mc.world.getBlockState(dripPos);
+        if (!state.isIn(BlockTags.TRAPDOORS)
+                || player.getEyePos().squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(dripPos)) > 25) {
+            stopDrip(mc);
             return;
         }
-        if (dripRestore < 0) dripRestore = player.getInventory().selectedSlot;
-        player.getInventory().selectedSlot = slot;
-        // drewniana klapa otworzylaby sie od kliku, wiec najpierw kucniecie (1 tick)
-        if (!player.isSneaking()) { sneak(mc, true); return; }
-        var under = new BlockHitResult(new net.minecraft.util.math.Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5),
-                net.minecraft.util.math.Direction.DOWN, pos, false);
-        mc.interactionManager.interactBlock(player, net.minecraft.util.Hand.MAIN_HAND, under);
-        player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+        var below = mc.world.getBlockState(dripPos.down());
+        boolean open = state.get(net.minecraft.block.TrapdoorBlock.OPEN);
+        if (!open && below.isReplaceable()) {
+            if (state.get(net.minecraft.block.TrapdoorBlock.HALF) == net.minecraft.block.enums.BlockHalf.TOP) {
+                player.sendMessage(net.minecraft.text.Text.literal("AutoDrip: klapa jest w gornej polowie bloku"), true);
+                return;
+            }
+            player.getInventory().selectedSlot = slot;
+            sneak(mc, true);
+            if (++dripSneak < 3) return;
+            dripUse(mc, net.minecraft.util.math.Direction.DOWN);
+            sneak(mc, false);
+            dripSneak = 0;
+            dripWait = 4;
+            return;
+        }
+        // otwieranie i zamykanie bez kucania
         sneak(mc, false);
+        if (player.isSneaking()) return;
+        if (!open && !below.isOf(net.minecraft.block.Blocks.POINTED_DRIPSTONE)) {
+            player.sendMessage(net.minecraft.text.Text.literal("AutoDrip: brak miejsca pod klapa"), true);
+            return;
+        }
+        dripUse(mc, net.minecraft.util.math.Direction.UP);
+        dripWait = 6;
     }
 
     // ---------- Anty-Kostka ----------
@@ -471,6 +522,13 @@ public final class ProxyClient implements ClientModInitializer {
             chatInterval = Math.max(5, Integer.parseInt(p.getProperty("chatInterval", "5")));
             soupThreshold = Math.max(1, Math.min(20, Integer.parseInt(p.getProperty("soupThreshold", "5"))));
             scanAuto = Boolean.parseBoolean(p.getProperty("scanAuto", "false"));
+            espNick = Boolean.parseBoolean(p.getProperty("espNick", "true"));
+            espArmor = Boolean.parseBoolean(p.getProperty("espArmor", "true"));
+            espPing = Boolean.parseBoolean(p.getProperty("espPing", "true"));
+            espBox = Boolean.parseBoolean(p.getProperty("espBox", "true"));
+            espRotate = Boolean.parseBoolean(p.getProperty("espRotate", "false"));
+            auraNearest = Boolean.parseBoolean(p.getProperty("auraNearest", "true"));
+            auraRange = Math.max(2, Math.min(6, Integer.parseInt(p.getProperty("auraRange", "4"))));
             see = Integer.parseInt(p.getProperty("see", "0"));
             for (int i = 0; i < 4; i++) vm[i] = Float.parseFloat(p.getProperty("vm" + i, "" + vm[i]));
             for (int i = 0; i < 7; i++) fake[i] = p.getProperty("fake" + i, "");
@@ -514,6 +572,13 @@ public final class ProxyClient implements ClientModInitializer {
         p.setProperty("chatInterval", "" + chatInterval);
         p.setProperty("soupThreshold", "" + soupThreshold);
         p.setProperty("scanAuto", "" + scanAuto);
+        p.setProperty("espNick", "" + espNick);
+        p.setProperty("espArmor", "" + espArmor);
+        p.setProperty("espPing", "" + espPing);
+        p.setProperty("espBox", "" + espBox);
+        p.setProperty("espRotate", "" + espRotate);
+        p.setProperty("auraNearest", "" + auraNearest);
+        p.setProperty("auraRange", "" + auraRange);
         p.setProperty("see", "" + see);
         for (int i = 0; i < 4; i++) p.setProperty("vm" + i, "" + vm[i]);
         for (int i = 0; i < 7; i++) p.setProperty("fake" + i, fake[i]);
