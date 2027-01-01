@@ -1,0 +1,30 @@
+name: Build PROXY CLIENT
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11'
+
+      - run: unzip -q GG-PROXY-CLIENT-0.5.0*.zip -d work
+
+      - run: gradle build
+        working-directory: work/PROXY-CLIENT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GG-PROXY-0.5.0
+          path: work/PROXY-CLIENT/build/libs/*.jar
