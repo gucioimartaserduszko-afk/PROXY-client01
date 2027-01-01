@@ -30,6 +30,8 @@ public final class ProxyClient implements ClientModInitializer {
     public static boolean scanAuto = false;
     public static boolean espNick = true, espArmor = true, espPing = true, espBox = true, espRotate = false, auraNearest = true;
     public static int auraRange = 4;
+    // Cel jest ustawiany wyłącznie przez aktywną Aurę i używany do rysowania jej Boxa.
+    public static PlayerEntity auraTarget = null;
     private static long nextChatAt = 0;
     private static boolean wasAirborne = false;
     private static int pendingSoupRestore = -1;
@@ -157,14 +159,15 @@ public final class ProxyClient implements ClientModInitializer {
         // ESP: kwadratowa ramka 3D i czytelny Name Tag nad graczem.
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             var mc = MinecraftClient.getInstance();
-            if (safeMode || mc.player == null || mc.world == null || context.consumers() == null
-                    || !on[14] || (!espBox && !espNick)) return;
+            if (mc.player == null || mc.world == null || context.consumers() == null
+                    || safeMode || ((!on[14] || !espNick) && (!on[15] || !espBox))) return;
             var camera = context.camera();
             var cam = camera.getPos();
             for (PlayerEntity target : mc.world.getPlayers()) {
                 if (target == mc.player || !target.isAlive() || target.isInvisible()) continue;
                 if (mc.player.squaredDistanceTo(target) > 64.0 * 64.0) continue;
-                if (espBox) {
+                // Box należy do Aury: nigdy nie obrysowuje wszystkich graczy.
+                if (on[15] && espBox && auraTarget == target) {
                     var box = target.getBoundingBox().expand(0.035).offset(-cam.x, -cam.y, -cam.z);
                     net.minecraft.client.render.VertexRendering.drawFilledBox(context.matrixStack(),
                             context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getDebugFilledBox()),
@@ -174,7 +177,8 @@ public final class ProxyClient implements ClientModInitializer {
                             context.consumers().getBuffer(net.minecraft.client.render.RenderLayer.getLines()),
                             box, 0.72f, 0.22f, 1.0f, 0.95f);
                 }
-                if (espNick) {
+                // NameTags pozostają niezależne od Aury i obejmują wszystkich graczy.
+                if (on[14] && espNick) {
                     String label = target.getName().getString();
                     if (espPing && mc.getNetworkHandler() != null) {
                         var entry = mc.getNetworkHandler().getPlayerListEntry(target.getUuid());
@@ -283,6 +287,7 @@ public final class ProxyClient implements ClientModInitializer {
                 // Aura: wybiera najbliższego widocznego gracza (lub gracza pod celownikiem),
                 // obraca widok i atakuje zgodnie z cooldownem Minecrafta.
                 if (on[15] && !safeMode && client.currentScreen == null) tickAura(client);
+                else auraTarget = null;
                 // Air Stuck: bind K przełącza zatrzymywanie postaci w powietrzu.
                 if (on[8] && !client.player.isOnGround()) client.player.setVelocity(0, 0, 0);
                 if (pendingSoupRestore >= 0) { client.player.getInventory().selectedSlot = pendingSoupRestore; pendingSoupRestore = -1; }
@@ -352,14 +357,14 @@ public final class ProxyClient implements ClientModInitializer {
     }
 
     private static void tickAura(MinecraftClient mc) {
+        auraTarget = null;
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
         PlayerEntity self = mc.player;
         PlayerEntity target = null;
         if (!auraNearest && mc.targetedEntity instanceof PlayerEntity aimed) {
             target = aimed;
         } else {
-            double effectiveRange = Math.min(auraRange, 3.0);
-            double best = effectiveRange * effectiveRange;
+            double best = (double) auraRange * auraRange;
             for (PlayerEntity candidate : mc.world.getPlayers()) {
                 if (candidate == self || !candidate.isAlive() || candidate.isSpectator()
                         || FRIENDS.contains(candidate.getName().getString()) || self.isTeammate(candidate)
@@ -368,10 +373,14 @@ public final class ProxyClient implements ClientModInitializer {
                 if (d <= best) { best = d; target = candidate; }
             }
         }
-        double effectiveRange = Math.min(auraRange, 3.0);
+        double effectiveRange = auraRange;
         if (target == null || target == self || !target.isAlive() || target.isSpectator()
                 || FRIENDS.contains(target.getName().getString()) || self.isTeammate(target)
-                || !self.canSee(target) || self.squaredDistanceTo(target) > effectiveRange * effectiveRange) return;
+                || !self.canSee(target) || self.squaredDistanceTo(target) > effectiveRange * effectiveRange) {
+            auraTarget = null;
+            return;
+        }
+        auraTarget = target;
         var delta = target.getEyePos().subtract(self.getEyePos());
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
