@@ -1,27 +1,20 @@
-# PROXY CLIENT
+# PROXY CLIENT (Minecraft 1.21.4)
 
-Projekt Fabric dla Minecraft 1.21.4 / Java 21.
+Projekt źródłowy moda Fabric dla Minecraft 1.21.4 / Java 21.
 
 ## Budowanie
-
-Wymagany jest Gradle 8.x+ oraz JDK 21. W katalogu projektu uruchom:
-
+Wymagane: JDK 21 oraz Gradle 8.11.
+W katalogu `PROXY-CLIENT` uruchom:
 ```bash
 gradle build
 ```
+Gotowy plik JAR powinien pojawić się w `build/libs/`.
 
-Gotowy plik JAR znajdzie się w `build/libs/`.
+## Zmiany w tej wersji źródłowej
+- NameTags: większy napis, wyższe położenie i ciemniejsze tło; opcje nicku, pingu i podglądu zbroi pozostają niezależne.
+- ESP i Aura pozostają osobnymi modułami; ramka Box jest przypisana do celu Aury.
+- Freecam: domyślny bind F6; WASD, Spacja i Shift sterują kamerą, Sprint zwiększa prędkość.
+- PROXY Scan ma osobną pozycję nawigacji pod zakładkami klienta, a nie pośród zwykłych modułów.
+- Siatka kart przechodzi z 2 do 3 kolumn po zwiększeniu skali GUI.
 
-## Freecam
-
-Domyślny bind: F6. Ruch: WASD, Spacja – góra, Shift – dół, Sprint – szybciej.
-Freecam steruje lokalną kamerą (WASD, Spacja, Shift; Sprint przyspiesza). Ruch diagonalny jest normalizowany, a prędkość postaci jest zerowana podczas działania modułu. Po wyłączeniu kamera wraca do gracza.
-
-## NameTags
-
-NameTags są częścią ESP: włącz ESP, a następnie przełącz `Name Tags` w ustawieniach ESP. Nicki są rysowane dla wszystkich widocznych graczy w zasięgu 64 bloków; Ping i Set można wyłączyć osobno. Box jest rysowany wyłącznie na aktualnym celu Aury.
-
-
-## PROXY Scan
-
-PROXY Scan jest dostępny jako osobna pozycja w sekcji KLIENT po lewej stronie menu, poza siatką zwykłych modułów.
+Uwaga: archiwum zawiera kod źródłowy. Kompilacja i test w grze muszą zostać wykonane lokalnie lub w CI; nie dołączono przetestowanego pliku JAR.

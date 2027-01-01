@@ -18,7 +18,7 @@ public final class ProxyScreen extends Screen {
             "Twoja pozycja XYZ", "Ladowanie ataku w %", "Miecz gracza w celowniku", "Alarm prosby o teleport",
             "LPM: dripstone pod klape", "Wiadomosc cykliczna z limitem", "Zatrzymanie w powietrzu", "Zapis i powrot ukladu eq",
             "Automatyczne uzycie zupy", "Serca nad celem", "Skan statystyk gracza", "Szybkie wylaczenie modulow", "Kwadratowa ramka i Name Tags", "Automatyczne uderzanie widocznego gracza", "Swobodna kamera bez ruchu postaci"};
-    private static final int W = 520, H = 320, R = 36, X = 130, CW = 378, GREEN = 0xFF4ADE80;
+    private static final int W = 600, H = 320, R = 36, X = 140, CW = 458, GREEN = 0xFF4ADE80;
     // ESP i Aura są przypięte na początku, aby były widoczne od razu po otwarciu listy modów.
     private static final int[] MOD_DISPLAY_ORDER = {14, 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13};
     private static final String[] PARTS = {"Nick", "Set", "Miecz", "%"};
@@ -171,7 +171,7 @@ public final class ProxyScreen extends Screen {
 
     private int gridColumns() {
         // Przy większym rozmiarze okna pokazujemy trzy karty obok siebie.
-        return ProxyClient.scale >= 1.22f ? 3 : 2;
+        return ProxyClient.scale >= 1.18f ? 3 : 2;
     }
 
     private int pageSize() { return gridColumns() * 2; }
@@ -205,13 +205,13 @@ public final class ProxyScreen extends Screen {
             icon(c, new int[]{6, 8, 7}[i], 12, y + 2, tab == i ? accent : 0xFFA5A5AD);
             text(c, TABS[i], 28, y + 4, tab == i ? 0xFFFFFFFF : 0xFFA5A5AD);
         }
-        if (tab == 0 && selected == 12) round(c, 6, 89, 108, 13, shade(24));
-        icon(c, 3, 11, 90, tab == 0 && selected == 12 ? accent : 0xFFA5A5AD);
-        text(c, "PROXY Scan", 27, 92, tab == 0 && selected == 12 ? 0xFFFFFFFF : 0xFFA5A5AD);
-        text(c, "MODY", 10, 106, 0xFF66666E);
+        if (tab == 0 && selected == 12) round(c, 6, 103, 108, 13, shade(24));
+        icon(c, 3, 11, 104, tab == 0 && selected == 12 ? accent : 0xFFA5A5AD);
+        text(c, "PROXY Scan", 27, 106, tab == 0 && selected == 12 ? 0xFFFFFFFF : 0xFFA5A5AD);
+        text(c, "MODY", 10, 120, 0xFF66666E);
         for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++) {
             int i = MOD_DISPLAY_ORDER[row];
-            int y = 117 + row * 11;
+            int y = 130 + row * 10;
             boolean sel = tab == 0 && selected == i;
             if (ProxyClient.on[i]) count++;
             if (sel) round(c, 6, y, 108, 13, shade(24));
@@ -543,9 +543,9 @@ public final class ProxyScreen extends Screen {
         if (button == 0 && in(mx, my, 0, 0, X - 10, 36)) return moving = true;
         for (int i = 0; i < 3; i++)
             if (in(mx, my, 6, 51 + i * 17, 108, 15)) { open(i); return true; }
-        if (in(mx, my, 6, 89, 108, 13)) { open(0); selected = 12; return true; }
+        if (in(mx, my, 6, 103, 108, 13)) { open(0); selected = 12; return true; }
         for (int row = 0; row < MOD_DISPLAY_ORDER.length; row++)
-            if (in(mx, my, 6, 117 + row * 11, 108, 13)) { open(0); selected = MOD_DISPLAY_ORDER[row]; return true; }
+            if (in(mx, my, 6, 130 + row * 10, 108, 11)) { open(0); selected = MOD_DISPLAY_ORDER[row]; return true; }
         if (tab == 0 && selected == 9) { clickKostka(mx, my); return true; }
         if (tab == 0 && selected == 12) { clickScan(mx, my); return true; }
         if (tab == 0 && selected < 0) {

@@ -35,6 +35,7 @@ public final class ProxyClient implements ClientModInitializer {
     public static PlayerEntity auraTarget = null;
     private static OtherClientPlayerEntity freecamCamera = null;
     private static boolean freecamWasActive = false;
+    private static boolean freecamOriginalNoGravity = false;
     private static long nextChatAt = 0;
     private static boolean wasAirborne = false;
     private static int pendingSoupRestore = -1;
@@ -191,15 +192,14 @@ public final class ProxyClient implements ClientModInitializer {
                     var matrices = context.matrixStack();
                     matrices.push();
                     matrices.translate(target.getX() - cam.x,
-                            target.getY() + target.getHeight() + 0.32 - cam.y,
+                            target.getY() + target.getHeight() + 0.48 - cam.y,
                             target.getZ() - cam.z);
                     matrices.multiply(camera.getRotation());
-                    matrices.scale(-0.025f, -0.025f, 0.025f);
+                    matrices.scale(-0.030f, -0.030f, 0.030f);
                     var text = net.minecraft.text.Text.literal(label);
                     int width = mc.textRenderer.getWidth(text);
-                    // Tlo jest renderowane razem z tekstem przez TextRenderer.
-                    // Nie korzystamy z debugowego RenderLayer, który na części konfiguracji
-                    // nie był widoczny w buforze świata.
+                    // Tekst i ciemne tlo sa rysowane przez TextRenderer w tej samej
+                    // warstwie see-through, dzieki czemu tag nie znika za modelem gracza.
                     if (espArmor) {
                         StringBuilder armor = new StringBuilder();
                         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
@@ -216,12 +216,12 @@ public final class ProxyClient implements ClientModInitializer {
                         mc.textRenderer.draw(armorText, -armorWidth / 2f, -10, 0xFFBDE7FF, true,
                                 matrices.peek().getPositionMatrix(), context.consumers(),
                                 net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
-                                0xB8000000, 0xF000F0);
+                                0xD9101018, 0xF000F0);
                     }
                     mc.textRenderer.draw(text, -width / 2f, 0, 0xFFFFFFFF, true,
                             matrices.peek().getPositionMatrix(), context.consumers(),
                             net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH,
-                            0xB8000000, 0xF000F0);
+                            0xD9101018, 0xF000F0);
                     matrices.pop();
                 }
             }
@@ -372,7 +372,11 @@ public final class ProxyClient implements ClientModInitializer {
             return;
         }
         if (!on[16] || safeMode) {
-            if (freecamWasActive) mc.setCameraEntity(mc.player);
+            if (freecamWasActive) {
+                mc.setCameraEntity(mc.player);
+                mc.player.setNoGravity(freecamOriginalNoGravity);
+                mc.player.setVelocity(0.0, 0.0, 0.0);
+            }
             freecamCamera = null;
             freecamWasActive = false;
             return;
@@ -380,6 +384,10 @@ public final class ProxyClient implements ClientModInitializer {
         if (freecamCamera == null || freecamCamera.getWorld() != mc.world) {
             freecamCamera = new OtherClientPlayerEntity(mc.world, mc.player.getGameProfile());
             freecamCamera.copyPositionAndRotation(mc.player);
+            freecamCamera.setVelocity(0.0, 0.0, 0.0);
+            freecamOriginalNoGravity = mc.player.hasNoGravity();
+            mc.player.setNoGravity(true);
+            mc.player.setVelocity(0.0, 0.0, 0.0);
             freecamWasActive = true;
             mc.setCameraEntity(freecamCamera);
         }
@@ -401,10 +409,16 @@ public final class ProxyClient implements ClientModInitializer {
         double dz = ( Math.cos(yaw) * forward + Math.sin(yaw) * sideways) * speed;
         freecamCamera.setPosition(freecamCamera.getX() + dx,
                 freecamCamera.getY() + vertical * speed, freecamCamera.getZ() + dz);
-        freecamCamera.setVelocity(0, 0, 0);
-        // Kamera jest odłączona od gracza; zerujemy rozpęd, aby postać nie ślizgała się
-        // po podłożu podczas używania Freecam.
-        mc.player.setVelocity(0.0, 0.0, 0.0);
+        freecamCamera.setVelocity(0.0, 0.0, 0.0);
+        // Blokujemy wyłącznie wejście ruchu gracza; nie nadpisujemy co tick
+        // jego pozycji ani interpolacji, co ogranicza drgania kamery.
+        if (mc.player.input != null) {
+            mc.player.input.movementForward = 0.0f;
+            mc.player.input.movementSideways = 0.0f;
+            mc.player.input.jumping = false;
+            mc.player.input.sneaking = false;
+        }
+        if (mc.getCameraEntity() != freecamCamera) mc.setCameraEntity(freecamCamera);
     }
 
     private static void tickAura(MinecraftClient mc) {
