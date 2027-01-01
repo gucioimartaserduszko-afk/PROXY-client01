@@ -21,13 +21,7 @@ jobs:
 
       - name: Build
         run: |
-          if ls GG-PROXY-CLIENT-0*.zip; then
-            unzip -q "$(ls GG-PROXY-CLIENT-0*.zip | sort -V | tail -1)" -d work
-            cd work/PROXY-CLIENT
-          elif [ -d PROXY-CLIENT ]; then
-            cd PROXY-CLIENT
-          fi
-          gradle build
+          gradle clean build
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
 
